@@ -30,6 +30,10 @@ impl Incoming.take -> tuple[str, bytes] | None {
     return (kind, body);
 }
 
+impl packed(layout: str, n: int) -> bytes {
+    return struct.pack(layout, n);
+}
+
 impl cstring(s: str) -> bytes {
     if "\x00" in s {
         raise ValueError("text with a zero byte can't be sent to Postgres");
@@ -81,12 +85,12 @@ impl texts(items: list[str]) -> Param {
 }
 
 impl bigints(items: list[int]) -> Param {
-    return array(BIGINTS, BIGINT, [struct.pack("!q", n) for n in items]);
+    return array(BIGINTS, BIGINT, [packed("!q", n) for n in items]);
 }
 
 impl encode(s: Statement) -> bytes {
     n = len(s.params);
-    types = b"".join([struct.pack("!I", p.type_id) for p in s.params]);
+    types = b"".join([packed("!I", p.type_id) for p in s.params]);
     parts: list[bytes] = [message(b"P", b"\x00" + cstring(s.sql) + struct.pack("!H", n) + types)];
     bound: list[bytes] = [b"\x00\x00", struct.pack("!HHH", 1, 1, n)];
     for p in s.params {

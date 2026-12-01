@@ -27,6 +27,7 @@ obj Incoming {
     def take -> tuple[str, bytes] | None;
 }
 
+def packed(layout: str, n: int) -> bytes;
 def cstring(s: str) -> bytes;
 def message(kind: bytes, body: bytes) -> bytes;
 def ssl_request -> bytes;
