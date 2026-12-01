@@ -47,4 +47,9 @@ def write_both(both: list[Instance], tally: Tally, checks: Checks);
 
 def installed(w: Work, checks: Checks, host: str, git: str, rev: str) -> str;
 
-def app_tests(w: Work, checks: Checks, port: int, git: str, rev: str);
+def instance(w: Work, program: str, port: int, name: str, env: dict[str, str]) -> Instance;
+def same_app(w: Work, checks: Checks, pg: Postgres, host: str, program: str);
+def unknown_save(w: Work, checks: Checks, pg: Postgres, host: str, program: str);
+def load(one: Instance, clients: int, seconds: float) -> list[float];
+def bench_app(w: Work, pg: Postgres, host: str, program: str);
+def app_tests(w: Work, checks: Checks, port: int, git: str, rev: str, tests: bool, bench: bool);

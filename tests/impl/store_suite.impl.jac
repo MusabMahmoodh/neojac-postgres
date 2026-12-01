@@ -1,82 +1,3 @@
-impl StoreSuite.postinit {
-    self.pg = Postgres(w=self.w, port=self.port, tls=True);
-    self.programs = [];
-}
-
-impl StoreSuite.plain(port: int) -> dict[str, str] {
-    return {"DATABASE_URL": self.pg.url("127.0.0.1", port)};
-}
-
-impl StoreSuite.kept(schema: str) -> str {
-    return self.pg.sql(
-        "app",
-        f"select (select coalesce(string_agg(id, ',' order by id), '-') from {schema}.rows), "
-        f"(select mark from {schema}.meta), (select count(*) from {schema}.writes)",
-    );
-}
-
-impl StoreSuite.same_replies {
-    for program in self.programs {
-        name = os.path.basename(program)[:11];
-        replies: list[str] = [];
-        for (kind, place) in [("sqlite", self.w.at(name + ".db")), ("pg", name)] {
-            got = run(
-                [program, kind, place],
-                env={
-                    "DATABASE_URL": self.pg.url("localhost") + "?sslmode=verify-full",
-                    "PROBE_CA": self.w.at("ca.crt"),
-                },
-                limit=240.0,
-            );
-            lines = len(got.out.split("\n")) - 1;
-            self.checks.note(
-                got.out.endswith("\ndone\n") and self.pg.password not in got.out + got.err,
-                f"{name} on {kind} finished",
-                f"{lines} lines in {got.took:.1f} s {shown(got.err, self.pg.password)}",
-            );
-            replies.append(got.out);
-        }
-        self.checks.note(
-            len(replies[0]) > 1000 and replies[0] == replies[1], f"{name}: the same replies"
-        );
-        if replies[0] != replies[1] {
-            for (a, b) in zip(replies[0].split("\n"), replies[1].split("\n")) {
-                if a != b {
-                    print("sqlite:", a[:300]);
-                    print("pg:    ", b[:300]);
-                    break;
-                }
-            }
-        }
-    }
-}
-
-impl StoreSuite.broken(
-    what: str, mode: str, want: str, kept: str, dark: float = 0.0, pause: str = "0"
-) {
-    for program in self.programs {
-        name = os.path.basename(program)[:11];
-        schema = f"{what}_{name}";
-        made = run([program, "make", schema], env=self.plain(self.port));
-        proxy = Proxy(port=self.port + 1, server_port=self.port, mode=mode, dark=dark);
-        proxy.start();
-        got = run([program, "saves", schema, pause], env=self.plain(self.port + 1), limit=60.0);
-        proxy.stop();
-        proof = {"hold": "held", "reply": "dropped"}.get(mode, "cut");
-        there = self.kept(schema) if made.code == 0 else "no schema";
-        ok = got.out == want and there == kept and proof in proxy.log;
-        self.checks.note(
-            ok,
-            f"{what} ({name})",
-            shown(got.err, self.pg.password)
-                if ok
-                else shown(
-                    f"{got.out} kept: {there} proxy: {proxy.log} {got.err}", self.pg.password
-                ),
-        );
-    }
-}
-
 impl shipped(w: Work) -> str {
     os.makedirs(w.at("hello"));
     with open(os.path.join(w.at("hello"), "main.jac"), "w") as f {
@@ -92,7 +13,7 @@ impl shipped(w: Work) -> str {
     raise RuntimeError("the release's own plugins were not found in NEOJAC_CACHE_DIR");
 }
 
-impl store_tests(w: Work, checks: Checks, port: int) {
+impl prepared(w: Work, checks: Checks, port: int) -> StoreSuite {
     s = StoreSuite(w=w, checks=checks, port=port);
     release = shipped(w);
     w.library("pgstorelib");
@@ -111,29 +32,100 @@ impl store_tests(w: Work, checks: Checks, port: int) {
     s.programs = [w.build(w.at("store_probe"), app) for app in ["storenative", "storepython"]];
     authority(w, "ca");
     certificate(w, "good", "DNS:localhost");
+    return s;
+}
+
+impl store_bench(w: Work, checks: Checks, port: int) {
+    s = prepared(w, checks, port);
+    try {
+        s.pg.make();
+        bench_store(s.pg, s.programs, w.at("bench"));
+    } finally {
+        s.pg.stop();
+    }
+}
+
+impl store_tests(w: Work, checks: Checks, port: int) {
+    s = prepared(w, checks, port);
     try {
         s.pg.make();
         s.same_replies();
-        for mode in ["begun", "before", "part", "reply", "hold"] {
-            s.broken("cut_" + mode, mode, SAVED, BOTH);
-        }
-        s.broken(
-            "dark_kept",
-            "reply",
-            f"first: {MAYBE}\nmark: {STOPPED}\nsecond: {STOPPED}\ndone\n",
-            "first|1|1",
-            6.0,
-            "4",
-        );
-        s.broken(
-            "dark_lost",
-            "before",
-            f"first: {MAYBE}\nmark: 0\nsecond: 1\ndone\n",
-            "second|1|1",
-            6.0,
-            "4",
-        );
+        all_broken(s);
+        races(s);
+        faults(s);
+        through_bouncer(s);
     } finally {
         s.pg.stop();
+    }
+}
+
+impl all_broken(s: StoreSuite) {
+    for mode in ["begun", "before", "part", "reply", "hold"] {
+        s.broken("cut_" + mode, mode, SAVED, BOTH);
+    }
+    s.broken(
+        "dark_kept",
+        "reply",
+        f"first: {MAYBE}\nmark: {STOPPED}\nsecond: {STOPPED}\ndone\n",
+        "first|1|1",
+        6.0,
+        "4",
+    );
+    s.broken(
+        "dark_lost", "before", f"first: {MAYBE}\nmark: 0\nsecond: 1\ndone\n", "second|1|1", 6.0, "4"
+    );
+}
+
+impl through_bouncer(s: StoreSuite) {
+    program = os.environ.get("PGBOUNCER", "");
+    if program == "" {
+        print("not run: PgBouncer (set PGBOUNCER to its program)");
+        return;
+    }
+    port = s.port + 2;
+    with open(s.w.at("users.txt"), "w") as f {
+        f.write(f"\"app\" \"{s.pg.password}\"\n");
+    }
+    with open(s.w.at("bouncer.ini"), "w") as f {
+        f.write(
+            f"[databases]\n"
+            f"app = host=127.0.0.1 port={s.port}\n\n"
+            f"[pgbouncer]\n"
+            f"listen_addr = 127.0.0.1\n"
+            f"listen_port = {port}\n"
+            f"unix_socket_dir =\n"
+            f"auth_type = scram-sha-256\n"
+            f"auth_file = {s.w.at('users.txt')}\n"
+            "pool_mode = transaction\ndefault_pool_size = 2\nmax_client_conn = 100\n",
+        );
+    }
+    with open(s.w.at("bouncer.log"), "w") as log {
+        bouncer = subprocess.Popen(
+            [program, s.w.at("bouncer.ini")], stdout=log, stderr=log, stdin=subprocess.DEVNULL
+        );
+        try {
+            for _ in range(50) {
+                if not free(port) {
+                    break;
+                }
+                time.sleep(0.1);
+            }
+            s.front = port;
+            s.tag = "_bouncer";
+            all_broken(s);
+            races(s);
+            for _ in range(4) {
+                left = s.pg.ask_app(port, "show transaction_timeout");
+                s.checks.note(
+                    left == "0", "a limit does not stay on PgBouncer's server connection", left
+                );
+            }
+            print(run([program, "--version"]).out.split("\n")[0]);
+        } finally {
+            bouncer.terminate();
+            bouncer.wait(20);
+            s.front = s.port;
+            s.tag = "";
+        }
     }
 }

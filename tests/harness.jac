@@ -78,5 +78,7 @@ obj Postgres {
 
     def sql(database: str, text: str) -> str;
 
+    def ask_app(port: int, text: str) -> str;
+
     def url(host: str = "127.0.0.1", port: int = 0) -> str;
 }

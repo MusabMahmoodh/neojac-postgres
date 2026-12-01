@@ -20,3 +20,34 @@ impl hit -> int {
 impl hits -> list[int] {
     return [c.n for c in [root.shared --> [?:Counter]]];
 }
+
+impl tie(a: str, b: str) -> list[str] {
+    items = {i.name: i for i in [root.shared --> [?:Item]]};
+    items[a] ++> items[b];
+    return ties(a);
+}
+
+impl ties(name: str) -> list[str] {
+    items = {i.name: i for i in [root.shared --> [?:Item]]};
+    return [i.name for i in [items[name] --> [?:Item]]];
+}
+
+impl drop(name: str) -> list[str] {
+    for i in [root.shared --> [?:Item]] {
+        if i.name == name {
+            remove(i);
+        }
+    }
+    return names();
+}
+
+impl twice(name: str) -> list[str] {
+    root.shared ++> Item(name=name + " 1");
+    commit();
+    root.shared ++> Item(name=name + " 2");
+    return names();
+}
+
+impl swept -> int {
+    return sweep();
+}

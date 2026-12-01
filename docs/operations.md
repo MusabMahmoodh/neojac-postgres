@@ -1,0 +1,162 @@
+# Running an app on pgstore
+
+This page is for whoever runs the database and the app. How to install pgstore, and every setting, is
+in the [README](../README.md).
+
+## The database and its role
+
+Use Postgres 17 or newer with a UTF-8 database. pgstore refuses anything else as the app starts. It
+needs 17 for `transaction_timeout`, which frees the lock of an app that stopped in the middle of a save.
+
+**One role that owns its schema** is the simplest. With a role `app` in a database `app`:
+
+```sql
+grant create on database app to app;
+```
+
+The first instance to start makes the schema and its tables. Others that start at the same time wait
+for it.
+
+**A role with fewer rights** works once the tables exist. Start the app once as the schema's owner, then
+give the app's own role this, here for a schema `my_app` and a role `my_app_user`:
+
+```sql
+grant usage on schema my_app to my_app_user;
+grant select, insert, update, delete on all tables in schema my_app to my_app_user;
+```
+
+- **Only roles you trust may own or change the schema.** pgstore uses the tables it finds under its
+  schema's name. A role that can make a schema in your database could make that one first. Make the
+  schema yourself, or give the right to make schemas to no one else.
+- **Each app has a schema of its own,** and every instance of one app uses the same one.
+- **Each instance uses one connection.** Allow a few more, for instances that restart.
+
+## TLS
+
+By default pgstore checks the server's certificate and that it is for the host in the address. It
+never goes on without TLS when that fails.
+
+- **A provider with its own CA:** download its CA certificate and set `ca_file`, or
+  `JAC_STORE_CA_FILE` where the app runs. The path is read on the machine the app runs on.
+- **On Linux,** a native app uses the system's OpenSSL 3 and its CA certificates. Container images
+  often leave these out.
+- **`tls = "off"`** sends your data as plain text, and does not check who the server is. Anyone on the
+  network between the two can read and change it. pgstore does not check that the host is local, so use
+  this only on a network you trust, such as one machine.
+- **Channel binding** (SCRAM-SHA-256-PLUS) is not supported, so an address with `channel_binding` is
+  refused.
+- **The server's `scram_iterations`** must be 4096 to 100000. Postgres's own default is 4096.
+
+## Time limits
+
+Saves to one schema take turns, as with neojac's `sqlite`. A save locks one row first, so a slow
+connection slows every instance's saves.
+
+| What | Limit |
+|---|---|
+| A save waits for another | `lock_seconds` at a time, until `write_seconds` |
+| A lock left by an app that stopped in the middle of a save | Postgres frees it within `transaction_seconds` |
+| A whole save, with its one repeat and the search for its token | `write_seconds` |
+| One read, with its one repeat | `read_seconds` |
+| The server sends nothing | `silence_seconds`, or the whole read's limit for one that may be large |
+| Connecting, looking up the host's name included | `connect_seconds` |
+
+- **A large save or read has more time:** one second more for each batch after the first in
+  `transaction_seconds` and `read_seconds`, and two in `write_seconds`. A batch of a save is about 1,000
+  rows or 256 KB, and one of a read by ids is 5,000 ids. So a lock left by a large save lasts that much
+  longer, and other saves may fail meanwhile. They say that nothing was saved.
+- **Some work is outside these limits.** When a save's result is unknown, the next call looks it up
+  first, for up to `write_seconds`. Ending a failed transaction can take up to `silence_seconds`.
+- **A hung name lookup** does not hold the app past `connect_seconds`, but its thread stays until the
+  system gives up on it.
+- **Calls take turns in one instance's store,** so a slow database slows every call of that instance.
+- pgstore checks the limits against each other as the app starts, and says how they must be ordered.
+
+## PgBouncer
+
+pgstore is made for transaction pooling: each operation is one transaction, and each limit is set for
+that transaction alone. It uses no session locks, `LISTEN`, temporary tables or named statements. The
+README says what has been tested.
+
+- **In `pgbouncer.ini`, keep `transaction_timeout` and `query_wait_timeout` above pgstore's
+  `transaction_seconds`,** or leave them at their defaults. They are PgBouncer's own settings.
+- **Each instance needs at most one server connection at a time.** A small pool makes calls wait.
+- TLS from the app ends at PgBouncer. Set up TLS from PgBouncer to Postgres there.
+
+## When a save's result is unknown
+
+A connection can be lost after the app asked Postgres to commit and before it heard the answer. Each
+save has a token, stored with it, so pgstore connects again and looks for it:
+
+| It finds | What happens |
+|---|---|
+| The token | The save was kept, and the call goes on |
+| No token | The save was not kept. It is tried again, once |
+| Nothing, since it can't reach Postgres in time | The call fails. Its message says the save "may or may not have been kept" |
+
+In the last case, the next call looks again. If the save was not kept, the app goes on. **If it was
+kept, the instance refuses every call and says "restart this instance".** Restart it. It then reads the
+graph from Postgres, with that save in it once.
+
+- The failed call's caller got an error although its work was kept. If it calls again, the work is done
+  twice, unless the app checks for that.
+- Tokens are kept for an hour. After 50 minutes without an answer, the instance asks to be restarted
+  and no longer looks.
+- The other instances go on as usual.
+
+A watcher that restarts an app which fails its health check handles this, if that check makes a call
+that reads the graph. For its message, look for `restart this instance` in the app's log.
+
+## Backups
+
+Back up the whole schema at one moment, and restore it whole. `pg_dump` does this:
+
+```sh
+pg_dump --schema=my_app --format=custom --file=my_app.dump "$DATABASE_URL"
+```
+
+Stop every instance before you restore. An instance that keeps running has a newer graph in memory than
+the one you restored. Do not restore some of the tables, and do not change rows by hand: the counts,
+the marks and the rows must agree.
+
+`neojac run --fresh` and "To start empty, move that directory aside" do not touch Postgres. To start
+empty, stop every instance and drop the schema. **This deletes its data:**
+
+```sql
+drop schema my_app cascade;
+```
+
+## Failover
+
+A server that takes over must have every save that was confirmed. With asynchronous replication, it may
+lack the last ones. pgstore can't tell: an instance may hold a newer graph than the database, and a
+save that was reported as kept can be missing. After such a failover, restart every instance. With
+synchronous replication, confirmed saves are on both servers.
+
+## Upgrades
+
+- **pgstore:** change the `rev` to another commit or tag, run `neojac install`, build and test. An older
+  pgstore refuses tables that a newer one has laid out, so go back only to one that knows your layout.
+  There is one layout so far, 1.
+- **neojac:** a neojac whose `store` interface has another version refuses to build with this plugin
+  (E2230). Wait for a pgstore made for it.
+- **Your own types:** neojac compares what is kept with your node and edge types as the app starts, and
+  refuses data that no longer fits. Two versions of an app with different types must not run on one
+  schema at once. During a rolling deploy, one could refuse what the other wrote. Stop the old version
+  first, or make only changes that both can read.
+
+## What the messages mean
+
+| Message | What to do |
+|---|---|
+| `has no address` | Set the variable it names |
+| `can't be reached` | Check the host, the port, the firewall and that Postgres is up |
+| `the server's certificate was refused` | Check the host's name, the certificate's dates and `ca_file` |
+| `the server does not offer TLS` | Turn on TLS in Postgres. Use `tls = "off"` only on a network you trust |
+| `the server refused the login` | Check the user, the password, the database and `pg_hba.conf` |
+| `does not ask for a SCRAM-SHA-256 password` | Use `scram-sha-256` in `pg_hba.conf`, and set the password again if it was stored as MD5 |
+| `permission denied` | Give the role the rights above |
+| `nothing was saved` | The save was not kept. The rest of the message says why |
+| `may or may not have been kept` | See [above](#when-a-saves-result-is-unknown) |
+| `restart this instance` | Restart it. See [above](#when-a-saves-result-is-unknown) |
+| `is laid out as a newer pgstore writes it` | Use that version of pgstore, or a newer one |

@@ -130,7 +130,7 @@ impl installed(w: Work, checks: Checks, host: str, git: str, rev: str) -> str {
         f.write(
             "[project]\nname = \"apptest\"\n\n[packages]\n"
             f"pgstore = {{ git = \"{git}\", rev = \"{rev}\" }}\n\n[store]\nplugin = \"pgstore\"\n\n"
-            "[store.pgstore]\ntls = \"off\"\nconnect_seconds = 6\n",
+            "[store.pgstore]\ntls = \"off\"\nconnect_seconds = 3\n\n[store.sqlite]\n",
         );
     }
     got = run([w.neojac, "install"], cwd=project);
@@ -143,12 +143,237 @@ impl installed(w: Work, checks: Checks, host: str, git: str, rev: str) -> str {
     return w.build(project, "web");
 }
 
-impl app_tests(w: Work, checks: Checks, port: int, git: str, rev: str) {
+impl instance(w: Work, program: str, port: int, name: str, env: dict[str, str]) -> Instance {
+    whole: dict[str, str] = {
+        "JAC_WEB_DATA": w.at("data_" + name),
+        "JAC_WEB_LISTEN": f"127.0.0.1:{port}",
+    };
+    for (variable, value) in env.items() {
+        whole[variable] = value;
+    }
+    return Instance(program=program, port=port, env=whole, log=w.at(name + ".log"));
+}
+
+impl same_app(w: Work, checks: Checks, pg: Postgres, host: str, program: str) {
+    replies: list[str] = [];
+    for store in ["sqlite", "pgstore"] {
+        one = instance(
+            w,
+            program,
+            pg.port + 3,
+            f"same_{host}_{store}",
+            {"JAC_STORE": store, "JAC_STORE_SCHEMA": f"same_{host}", "DATABASE_URL": pg.url()},
+        );
+        said: list[str] = [];
+        try {
+            for calls in [
+                [
+                    ("add", {"name": "a \u0000 \U0001f418 '; --"}),
+                    ("add", {"name": "b"}),
+                    ("add", {"name": "c"}),
+                    ("tie", {"a": "c", "b": "b"}),
+                    ("tie", {"a": "c", "b": "c"}),
+                    ("tie", {"a": "b", "b": "c"}),
+                    ("twice", {"name": "d"}),
+                    ("hit", {}),
+                    ("hit", {}),
+                ],
+                [
+                    ("names", {}),
+                    ("ties", {"name": "c"}),
+                    ("drop", {"name": "b"}),
+                    ("ties", {"name": "c"}),
+                    ("ties", {"name": "none"}),
+                    ("swept", {}),
+                    ("add", {"name": "e"}),
+                ],
+                [("names", {}), ("ties", {"name": "c"}), ("hits", {}), ("swept", {})],
+            ] {
+                if not one.start() {
+                    said.append("did not start: " + shown(one.said()[-400:], pg.password));
+                    break;
+                }
+                for (function, args) in calls {
+                    got = one.call(function, args);
+                    said.append(f"{function} {got.status} {json.dumps(got.data)}");
+                }
+                one.stop();
+            }
+        } finally {
+            one.stop();
+        }
+        replies.append("\n".join(said));
+    }
+    checks.note(
+        replies[0] == replies[1] and replies[0].count(" 200 ") == 19,
+        f"{host}: one app gives the same replies on sqlite and on pgstore, restarts included",
+        "" if replies[0] == replies[1] else f"{replies[0]}\n---\n{replies[1]}",
+    );
+    if replies[0].count(" 200 ") != 19 {
+        print(replies[0]);
+    }
+}
+
+impl unknown_save(w: Work, checks: Checks, pg: Postgres, host: str, program: str) {
+    proxy = Proxy(port=pg.port + 4, server_port=pg.port, mode="reply", dark=9.0, armed=False);
+    proxy.start();
+    one = instance(
+        w,
+        program,
+        pg.port + 3,
+        "unknown_" + host,
+        {
+            "JAC_STORE_SCHEMA": "unknown_" + host,
+            "JAC_STORE_CONNECT_SECONDS": "1",
+            "JAC_STORE_SILENCE_SECONDS": "1.2",
+            "JAC_STORE_LOCK_SECONDS": "0.4",
+            "JAC_STORE_STATEMENT_SECONDS": "1",
+            "JAC_STORE_IDLE_SECONDS": "1",
+            "JAC_STORE_TRANSACTION_SECONDS": "1.5",
+            "JAC_STORE_WRITE_SECONDS": "4",
+            "DATABASE_URL": pg.url("127.0.0.1", pg.port + 4),
+        },
+    );
+    try {
+        started = one.start();
+        before = one.call("add", {"name": "before"});
+        proxy.armed = True;
+        lost = one.call("add", {"name": "lost"});
+        time.sleep(6.0);
+        refused = [one.call("names").status, one.call("add", {"name": "x"}).status];
+        why = "restart this instance" in one.said();
+        one.stop();
+        again = one.start();
+        after = one.call("names");
+        checks.note(
+            started
+                and before.status == 200
+                and lost.status == 500
+                and refused == [500, 500]
+                and why
+                and "dropped" in proxy.log
+                and again
+                and after.status == 200
+                and after.data == ["before", "lost"],
+            f"{host}: after an unknown save that was kept, calls are refused, and a restart shows "
+            f"it once",
+            f"{before.status} {lost.status} {refused} reason shown: {why} {after.data} {proxy.log}",
+        );
+    } finally {
+        one.stop();
+        proxy.stop();
+    }
+}
+
+impl load(one: Instance, clients: int, seconds: float) -> list[float] {
+    times: list[float] = [];
+    turn = threading.Lock();
+    until = time.monotonic() + seconds;
+    def client {
+        mine: list[float] = [];
+        while time.monotonic() < until {
+            began = time.perf_counter();
+            if one.call("names").status == 200 {
+                mine.append((time.perf_counter() - began) * 1000.0);
+            }
+        }
+        with turn {
+            for ms in mine {
+                times.append(ms);
+            }
+        }
+    }
+    threads = [threading.Thread(target=client) for _ in range(clients)];
+    for t in threads {
+        t.start();
+    }
+    for t in threads {
+        t.join();
+    }
+    return sorted(times);
+}
+
+impl bench_app(w: Work, pg: Postgres, host: str, program: str) {
+    print(
+        f"{host} app, a call that reads 20 nodes: calls a second, p50 ms, p99 ms, each the least / "
+        f"middle / most of 3",
+    );
+    results: dict[str, list[list[float]]] = {};
+    for again in range(3) {
+        for (k, store) in enumerate(["sqlite", "pgstore 0 ms", "pgstore 1 ms", "pgstore 5 ms"]) {
+            proxy = Proxy(
+                port=pg.port + 4,
+                server_port=pg.port,
+                mode="none",
+                armed=False,
+                delay=float([0, 0, 1, 5][k]) / 1000.0,
+            );
+            proxy.start();
+            one = instance(
+                w,
+                program,
+                pg.port + 3,
+                f"bench_{host}_{again}_{k}",
+                {
+                    "JAC_STORE": store.split(" ")[0],
+                    "JAC_STORE_SCHEMA": f"bench_{host}_{again}_{k}",
+                    "DATABASE_URL": pg.url("127.0.0.1", pg.port + 4),
+                },
+            );
+            try {
+                if not one.start() {
+                    print("did not start:", shown(one.said()[-300:], pg.password));
+                    continue;
+                }
+                for i in range(20) {
+                    one.call("add", {"name": f"n{i}"});
+                }
+                for clients in [1, 10, 50] {
+                    times = load(one, clients, 3.0);
+                    if len(times) > 0 {
+                        results.setdefault(f"{store} | {clients} clients", []).append([
+                            float(len(times)) / 3.0,
+                            times[len(times) // 2],
+                            times[min(len(times) - 1, len(times) * 99 // 100)],
+                        ]);
+                    }
+                }
+                with open(f"/proc/{one.process.pid}/status") as f {
+                    for line in f {
+                        if line.startswith("VmHWM") {
+                            kb = float(line.split()[1]);
+                            results.setdefault(f"{store} | memory MB", []).append([kb / 1024.0]);
+                        }
+                    }
+                }
+            } finally {
+                one.stop();
+                proxy.stop();
+            }
+        }
+    }
+    for (what, rounds) in results.items() {
+        print(
+            f"{host} | {what} | "
+                + " | ".join([middle([r[k] for r in rounds]) for k in range(len(rounds[0]))]),
+        );
+    }
+    size = os.path.getsize(program) // 1048576;
+    print(f"{host} | size of the program file, MB | {size}");
+}
+
+impl app_tests(w: Work, checks: Checks, port: int, git: str, rev: str, tests: bool, bench: bool) {
     pg = Postgres(w=w, port=port);
     programs = {host: installed(w, checks, host, git, rev) for host in ["native", "cpython"]};
     try {
         pg.make();
         for (host, program) in programs.items() {
+            if bench {
+                bench_app(w, pg, host, program);
+            }
+            if not tests {
+                continue;
+            }
             both = [
                 Instance(
                     program=program,
@@ -191,6 +416,8 @@ impl app_tests(w: Work, checks: Checks, port: int, git: str, rev: str) {
                     one.stop();
                 }
             }
+            same_app(w, checks, pg, host, program);
+            unknown_save(w, checks, pg, host, program);
         }
     } finally {
         pg.stop();

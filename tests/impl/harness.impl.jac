@@ -272,3 +272,17 @@ impl Postgres.sql(database: str, text: str) -> str {
 impl Postgres.url(host: str = "127.0.0.1", port: int = 0) -> str {
     return f"postgresql://app:{self.password}@{host}:{port if port > 0 else self.port}/app";
 }
+
+impl Postgres.ask_app(port: int, text: str) -> str {
+    return must(
+        [self.tool("psql"), "-qAtX", "-h", "127.0.0.1", "-p", str(port)] + [
+            "-U",
+            "app",
+            "-d",
+            "app",
+            "-c",
+            text,
+        ],
+        env={"PGPASSWORD": self.password},
+    ).strip();
+}

@@ -48,6 +48,9 @@ impl Proxy.back(server: any, client: any, cut: threading.Event) {
             if len(data) == 0 or cut.is_set() {
                 break;
             }
+            if self.delay > 0.0 {
+                time.sleep(self.delay);
+            }
             client.sendall(data);
         }
     } except OSError {}
@@ -58,7 +61,11 @@ impl Proxy.first_save(data: bytes) -> int {
     mark = b"set mark = mark + 1" if self.mode in ["begun", "hold"] else b"\x00commit\x00";
     at = data.find(mark);
     with self.turn {
-        if at >= 0 and self.broken_at < 0.0 {
+        if at >= 0
+            and (self.mode in ["begun", "hold"] or at == 5)
+            and self.armed
+            and self.broken_at < 0.0
+        {
             self.broken_at = time.monotonic();
             return at;
         }
@@ -78,6 +85,12 @@ impl Proxy.serve(client: any) {
             }
             at = self.first_save(data);
             if at < 0 {
+                server.sendall(data);
+                continue;
+            }
+            if self.mode == "late" {
+                self.log.append("late");
+                time.sleep(1.5);
                 server.sendall(data);
                 continue;
             }

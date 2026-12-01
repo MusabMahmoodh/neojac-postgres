@@ -7,6 +7,8 @@ obj Proxy {
         server_port: int,
         mode: str,
         dark: float = 0.0,
+        armed: bool = True,
+        delay: float = 0.0,
         listener: any postinit,
         turn: threading.Lock postinit,
         broken_at: float postinit,

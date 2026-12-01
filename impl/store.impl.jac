@@ -173,11 +173,13 @@ impl PgStore.lay_out {
         raise DataError(path="", problem=f"is a {about[1]} database, and pgstore needs a UTF8 one");
     }
     there = Statement(
-        sql="select (to_regclass($1) is not null)::text, (to_regnamespace($2) is not null)::text",
-        params=[text(self.at("meta")), text(f"\"{self.schema}\"")],
+        sql="select (select count(*) from pg_catalog.pg_class c join pg_catalog.pg_namespace n on "
+            "n.oid = c.relnamespace where n.nspname = $1 and c.relname = 'meta'), (select count(*) "
+            "from pg_catalog.pg_namespace where nspname = $1)",
+        params=[text(self.schema)],
     );
     layout = Statement(sql=f"select layout from {self.at('meta')} where id = 1");
-    found = self.ask(there.sql, there.params)[0][0] == "true";
+    found = self.ask(there.sql, there.params)[0][0] != "0";
     if not found {
         until = time.monotonic() + self.write_seconds;
         c = self.connected(until);
@@ -211,9 +213,9 @@ impl PgStore.lay_out {
             if e is not None {
                 raise e;
             }
-            if locked[1].rows[0][0] != "true" {
+            if locked[1].rows[0][0] == "0" {
                 make: list[str] = []
-                    if locked[1].rows[0][1] == "true"
+                    if locked[1].rows[0][1] != "0"
                     else [f"create schema \"{self.schema}\""];
                 e = first_error(c.run([Statement(sql=s) for s in make + self.tables()], until));
                 if e is not None {

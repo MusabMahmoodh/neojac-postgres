@@ -1,24 +1,35 @@
 graph layers {
     layer base { harness; }
     layer fakes { hostile | proxy; }
-    layer suites { client_suite | store_suite | app_suite; }
+    layer parts { store_parts | race_suite | bench_parts; }
+    layer suites { check_suite | client_suite | store_suite | app_suite; }
     layer top { main; }
 }
 
 graph import {
-    edge Base: base --> suites | top;
-    edge Fakes: fakes --> suites;
+    edge Base: base --> parts | suites | top;
+    edge Fakes: fakes --> parts | suites;
+    edge Parts: parts --> suites;
     edge Suites: suites --> top;
 
-    harness ++> client_suite | store_suite | app_suite { Checks, Postgres, Work, run }
-    harness ++> client_suite { certificate, authority, shown }
-    harness ++> store_suite { certificate, authority, shown }
-    harness ++> app_suite { shown }
+    harness ++> check_suite { Checks, Work, run }
+    harness ++> client_suite { Checks, Postgres, Work, authority, certificate, run, shown }
+    harness ++> store_parts { Checks, Postgres, Work, run, shown }
+    harness ++> bench_parts { Postgres, run }
+    harness ++> race_suite { Ran, run, shown }
+    harness ++> store_suite { Checks, Work, authority, certificate, free, run }
+    harness ++> app_suite { Checks, Postgres, Work, run, shown }
     harness ++> main { Checks, Work, free, needed, run }
     hostile ++> client_suite { Hostile }
-    proxy ++> client_suite | store_suite { Proxy }
+    proxy ++> client_suite | store_parts | race_suite | bench_parts | app_suite { Proxy }
+    bench_parts ++> store_suite { bench_store }
+    bench_parts ++> app_suite { middle }
+    store_parts ++> race_suite { StoreSuite }
+    store_parts ++> store_suite { BOTH, MAYBE, SAVED, STOPPED, StoreSuite }
+    race_suite ++> store_suite { faults, races }
+    check_suite ++> main { check_tests }
     client_suite ++> main { client_tests }
-    store_suite ++> main { store_tests }
+    store_suite ++> main { store_bench, store_tests }
     app_suite ++> main { app_tests }
 }
 

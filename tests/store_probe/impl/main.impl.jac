@@ -11,7 +11,11 @@ impl Here.secret(s: Secret) -> str {
 impl opened -> dyn Store {
     s: dyn Store = SqliteStore(path=sys.argv[2])
         if sys.argv[1] == "sqlite"
-        else PgStore(schema=sys.argv[2], ca_file=os.environ["PROBE_CA"]);
+        else PgStore(
+            schema=sys.argv[2],
+            ca_file=os.environ.get("PROBE_CA", ""),
+            tls=os.environ.get("PROBE_TLS", "verify"),
+        );
     s.open(Here());
     return s;
 }
@@ -204,4 +208,195 @@ impl saves(s: dyn Store) {
     }
     attempt("mark", lambda -> int { return s.mark(); });
     attempt("second", lambda -> int { return s.write(Writing(rows=[nd("second")])); });
+}
+
+impl add(s: dyn Store, name: str, count: int) {
+    for i in range(count) {
+        tries = 0;
+        forever {
+            try {
+                print("mark", s.write(Writing(rows=[nd(f"{name}-{i}")])));
+                break;
+            } except DataError as e {
+                tries += 1;
+                if tries == 5 or not str(e).startswith("nothing was saved") {
+                    raise e;
+                }
+            }
+        }
+    }
+}
+
+impl bump(s: dyn Store, count: int) {
+    try {
+        s.write(Writing(rows=[nd("one")]));
+    } except StoreConflict {}
+    won = 0;
+    for _ in range(count) {
+        at = s.rows(["one"])[0].version;
+        try {
+            s.write(Writing(rows=[nd("one", at)]));
+            won += 1;
+        } except StoreConflict {}
+    }
+    print(f"won {won} of {count}");
+}
+
+impl follow(s: dyn Store, count: int, seconds: float) {
+    seen: dict[str, bool] = {};
+    at = 0;
+    until = time.monotonic() + seconds;
+    while len(seen) < count and time.monotonic() < until {
+        now = s.mark();
+        if now != at {
+            c = s.since(at);
+            for r in c.rows if c is not None else [] {
+                seen[r.id] = True;
+            }
+            at = now;
+        }
+        time.sleep(0.01);
+    }
+    print("saw", ",".join(sorted(seen.keys())));
+}
+
+impl swap(s: dyn Store, seconds: float) {
+    s.write(Writing(rows=[nd("A"), nd("B0")]));
+    until = time.monotonic() + seconds;
+    j = 0;
+    while time.monotonic() < until {
+        j += 1;
+        s.write(Writing(rows=[nd("A", j), nd(f"B{j}")], gone=[nd(f"B{j - 1}", 1)]));
+    }
+    print(f"{j} writes");
+}
+
+impl torn(s: dyn Store, kind: str, seconds: float) {
+    checks = 0;
+    wrong = 0;
+    fill = [f"X{i}" for i in range(6000)];
+    until = time.monotonic() + seconds;
+    while time.monotonic() < until {
+        m = s.mark();
+        if m < 2 {
+            continue;
+        }
+        if kind == "since" {
+            c = s.since(max(0, m - 50));
+            if c is None {
+                continue;
+            }
+            a = [r.version for r in c.rows if r.id == "A"];
+            gone = [int(g[1:]) for g in c.gone];
+            if len(a) > 0 and len(gone) > 0 {
+                checks += 1;
+                wrong += 1 if a[0] < max(gone) + 2 else 0;
+            }
+        } else {
+            got = s.rows(["A"] + fill + [f"B{x}" for x in range(max(0, m - 20), m + 1000)]);
+            a = [r.version for r in got if r.id == "A"];
+            b = [int(r.id[1:]) for r in got if r.id.startswith("B")];
+            if len(a) > 0 {
+                checks += 1;
+                wrong += 1 if b != [a[0] - 1] else 0;
+            }
+        }
+    }
+    print(f"torn {wrong} of {checks}");
+}
+
+impl live(s: dyn Store, seconds: float) {
+    until = time.monotonic() + seconds;
+    longest = 0.0;
+    well = 0;
+    i = 0;
+    while time.monotonic() < until {
+        i += 1;
+        id = f"n{i}";
+        began = time.monotonic();
+        try {
+            s.mark();
+            s.write(Writing(rows=[nd(id)]));
+            print("saved", id);
+            well += 1;
+        } except DataError as e {
+            well = 0;
+            said = str(e);
+            if "may or may not" in said {
+                print("unknown", id, said);
+            } elif "restart this instance" in said {
+                print("stopped", id);
+            } else {
+                print("unsaved", id, said);
+            }
+        }
+        longest = max(longest, time.monotonic() - began);
+        time.sleep(0.05);
+    }
+    print(f"longest {longest:.1f}");
+    print("recovered" if well > 3 else "NOT recovered");
+}
+
+impl large(s: dyn Store, count: int) {
+    began = time.monotonic();
+    ids = [f"n{i}" for i in range(count)];
+    print(
+        "saved", s.write(Writing(rows=[nd(i, data="{\"v\": \"" + "x" * 100 + "\"}") for i in ids]))
+    );
+    sys.stderr.write(f"saved in {time.monotonic() - began:.1f} s; ");
+    s.write(Writing(gone=[nd("n0", 1)]));
+    for j in range(4096) {
+        s.write(Writing(rows=[nd("other", j)]));
+    }
+    print("behind", s.since(1));
+    began = time.monotonic();
+    print("held", len(s.rows(ids)));
+    sys.stderr.write(f"read by id in {time.monotonic() - began:.1f} s; ");
+    began = time.monotonic();
+    every = [r for r in s.every() if r.id != "other"];
+    sys.stderr.write(f"every row in {time.monotonic() - began:.1f} s; ");
+    began = time.monotonic();
+    print("removed", s.write(Writing(gone=every)));
+    sys.stderr.write(f"removed in {time.monotonic() - began:.1f} s");
+    print("left", len(list(s.every())));
+}
+
+impl timed(what: str, count: int, work: Callable[[], any]) {
+    began = time.perf_counter();
+    for _ in range(count) {
+        work();
+    }
+    print(f"{what}={(time.perf_counter() - began) * 1000.0 / float(count):.4f}");
+}
+
+impl bench(s: dyn Store) {
+    timed("mark", 500, lambda { s.mark() });
+    n = [0];
+    def save(size: int) {
+        n[0] += 1;
+        s.write(Writing(rows=[nd(f"s{n[0]}-{i}", data="{\"v\": 1}") for i in range(size)]));
+    }
+    timed("save of 1", 200, lambda { save(1) });
+    timed("save of 100", 20, lambda { save(100) });
+    timed("save of 10,000", 2, lambda { save(10000) });
+    s.write(
+        Writing(
+            rows=[nd(f"c{i}") for i in range(101)]
+                + [ed(f"ce{i}", f"c{i}", f"c{i + 1}") for i in range(100)]
+                + [ed(f"we{i}", "c0", f"c{i + 1}") for i in range(100)],
+        ),
+    );
+    def chain {
+        for i in range(1, 101) {
+            s.edges(f"c{i}");
+            s.rows([f"c{i}"]);
+        }
+    }
+    def wide {
+        s.edges("c0");
+        s.rows([f"c{i}" for i in range(1, 101)]);
+    }
+    timed("chain of 100 nodes", 2, chain);
+    timed("one node and its 100 neighbours", 5, wide);
+    timed("every row of 20,000", 2, lambda { len(list(s.every())) });
 }

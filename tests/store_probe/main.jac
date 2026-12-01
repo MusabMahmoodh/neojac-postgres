@@ -23,17 +23,44 @@ def contract(s: dyn Store);
 def quick -> dyn Store;
 def attempt(what: str, work: Callable[[], int]);
 def saves(s: dyn Store);
+def add(s: dyn Store, name: str, count: int);
+def bump(s: dyn Store, count: int);
+def follow(s: dyn Store, count: int, seconds: float);
+def swap(s: dyn Store, seconds: float);
+def torn(s: dyn Store, kind: str, seconds: float);
+def live(s: dyn Store, seconds: float);
+def large(s: dyn Store, count: int);
+def timed(what: str, count: int, work: Callable[[], any]);
+def bench(s: dyn Store);
 
 with entry {
     try {
-        if sys.argv[1] == "saves" {
+        if len(sys.argv) > 3 and sys.argv[3] == "bench" {
+            bench(opened());
+        } elif sys.argv[1] == "saves" {
             saves(quick());
         } elif sys.argv[1] == "make" {
             quick();
+        } elif sys.argv[1] == "add" {
+            add(quick(), sys.argv[3], int(sys.argv[4]));
+        } elif sys.argv[1] == "bump" {
+            bump(quick(), int(sys.argv[3]));
+        } elif sys.argv[1] == "follow" {
+            follow(quick(), int(sys.argv[3]), float(sys.argv[4]));
+        } elif sys.argv[1] == "swap" {
+            swap(quick(), float(sys.argv[3]));
+        } elif sys.argv[1] == "torn" {
+            torn(quick(), sys.argv[3], float(sys.argv[4]));
+        } elif sys.argv[1] == "live" {
+            live(quick(), float(sys.argv[3]));
+        } elif sys.argv[1] == "large" {
+            large(quick(), int(sys.argv[3]));
         } else {
             contract(opened());
         }
-        print("done");
+        if sys.argv[1] not in ["add", "bump", "follow", "swap", "torn"] {
+            print("done");
+        }
     } except DataError as e {
         print("DataError:", e);
     }

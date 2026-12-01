@@ -3,8 +3,13 @@ import sys;
 
 with entry {
     asked = sys.argv[1:];
-    if len(asked) == 0 or not all([a in ["client", "store", "app"] for a in asked]) {
-        sys.stderr.write("usage: neojac run pgstoretests -- client | store | app ...\n");
+    if len(asked) == 0
+        or not all([a in ["check", "client", "store", "app", "bench", "appbench"] for a in asked])
+    {
+        sys.stderr.write(
+            "usage: neojac run pgstoretests -- check | client | store | app | bench | appbench "
+            "...\n",
+        );
         sys.exit(2);
     }
     os.umask(63);
@@ -30,19 +35,27 @@ with entry {
         }
     }
     checks = Checks();
+    if "check" in asked {
+        check_tests(w, checks);
+    }
     if "client" in asked {
         client_tests(w, checks, port);
     }
     if "store" in asked {
         store_tests(w, checks, port + 10);
     }
-    if "app" in asked {
+    if "bench" in asked {
+        store_bench(w, checks, port + 10);
+    }
+    if "app" in asked or "appbench" in asked {
         app_tests(
             w,
             checks,
             port + 20,
             os.environ.get("GIT", "https://github.com/MusabMahmoodh/neojac-postgres"),
             needed("REV"),
+            "app" in asked,
+            "appbench" in asked,
         );
     }
     version = run([w.neojac, "--version"]).out.strip();
