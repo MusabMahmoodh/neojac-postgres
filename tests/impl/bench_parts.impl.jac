@@ -4,8 +4,9 @@ impl middle(all: list[float]) -> str {
 }
 
 impl bench_store(pg: Postgres, programs: list[str], place: str) {
-    proxies: dict[str, Proxy] = {};
-    for (k, ms) in enumerate([0, 1, 5]) {
+    proxies: list[Proxy] = [];
+    ports: dict[str, int] = {"sqlite": 0, "Postgres, direct": pg.port};
+    for (k, ms) in enumerate([1, 5]) {
         one = Proxy(
             port=pg.port + 3 + k,
             server_port=pg.port,
@@ -14,17 +15,17 @@ impl bench_store(pg: Postgres, programs: list[str], place: str) {
             delay=float(ms) / 1000.0,
         );
         one.start();
-        proxies[f"Postgres, {ms} ms added"] = one;
+        proxies.append(one);
+        ports[f"Postgres, {ms} ms added"] = one.port;
     }
     print("times in ms: least / middle / most of 3 rounds, the stores in turn");
     for program in programs {
         name = os.path.basename(program)[:11];
         found: dict[str, dict[str, list[float]]] = {};
         for again in range(3) {
-            for store in ["sqlite"] + list(proxies.keys()) {
+            for (nth, (store, port)) in enumerate(ports.items()) {
                 kind = "sqlite" if store == "sqlite" else "pg";
-                where = f"bench{again}_{name}_{len(store)}_{store.split(' ')[-3] if kind == 'pg' else 0}";
-                port = pg.port if kind == "sqlite" else proxies[store].port;
+                where = f"bench{again}_{name}_{nth}";
                 got = run(
                     [program, kind, f"{place}_{where}.db" if kind == "sqlite" else where, "bench"],
                     env={"DATABASE_URL": pg.url("127.0.0.1", port), "PROBE_TLS": "off"},
@@ -48,7 +49,7 @@ impl bench_store(pg: Postgres, programs: list[str], place: str) {
             }
         }
     }
-    for one in proxies.values() {
+    for one in proxies {
         one.stop();
     }
 }

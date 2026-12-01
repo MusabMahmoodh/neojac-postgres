@@ -76,6 +76,9 @@ impl Proxy.first_save(data: bytes) -> int {
 
 impl Proxy.serve(client: any) {
     server = socket.create_connection(("127.0.0.1", self.server_port));
+    for s in [client, server] {
+        s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1);
+    }
     cut = threading.Event();
     threading.Thread(target=self.back, args=(server, client, cut), daemon=True).start();
     try {

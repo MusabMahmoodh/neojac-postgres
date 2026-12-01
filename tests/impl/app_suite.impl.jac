@@ -300,7 +300,7 @@ impl bench_app(w: Work, pg: Postgres, host: str, program: str) {
     );
     results: dict[str, list[list[float]]] = {};
     for again in range(3) {
-        for (k, store) in enumerate(["sqlite", "pgstore 0 ms", "pgstore 1 ms", "pgstore 5 ms"]) {
+        for (k, store) in enumerate(["sqlite", "pgstore direct", "pgstore 1 ms", "pgstore 5 ms"]) {
             proxy = Proxy(
                 port=pg.port + 4,
                 server_port=pg.port,
@@ -317,7 +317,7 @@ impl bench_app(w: Work, pg: Postgres, host: str, program: str) {
                 {
                     "JAC_STORE": store.split(" ")[0],
                     "JAC_STORE_SCHEMA": f"bench_{host}_{again}_{k}",
-                    "DATABASE_URL": pg.url("127.0.0.1", pg.port + 4),
+                    "DATABASE_URL": pg.url("127.0.0.1", pg.port if k < 2 else pg.port + 4),
                 },
             );
             try {
