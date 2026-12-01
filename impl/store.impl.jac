@@ -743,6 +743,19 @@ impl PgStore.find(token: str, until: float) -> int {
     }
 }
 
+impl PgStore.look_up(token: str, until: float) -> int {
+    forever {
+        try {
+            return self.find(token, until);
+        } except Lost as e {
+            if time.monotonic() + 0.2 >= until {
+                raise e;
+            }
+        }
+        time.sleep(0.2);
+    }
+}
+
 impl PgStore.unknown(token: str) -> StoreError {
     self.pending = token;
     self.pending_since = time.monotonic();
@@ -803,7 +816,7 @@ impl PgStore.write(w: Writing) -> int {
         if sent {
             kept = -1;
             try {
-                kept = self.find(token, until);
+                kept = self.look_up(token, until);
             } except Lost {
                 raise self.unknown(token);
             } except Refused {

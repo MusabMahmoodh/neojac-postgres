@@ -18,7 +18,7 @@ for p in "$PORT" $((PORT + 1)); do
 done
 
 mkdir "$W/pgclient" "$W/sock"
-cp -r "$REPO/client" "$W/pgclient/client"; cp -r "$HERE/probe" "$W/probe"
+cp -r "$REPO/client" "$REPO/impl" "$REPO/store.jac" "$W/pgclient/"; cp -r "$HERE/probe" "$W/probe"
 printf '[project]\nname = "pgclient"\nkind = "library"\n' > "$W/pgclient/jac.toml"
 cp "$REPO/archwire.jac" "$W/pgclient/archwire.jac"
 cd "$W/probe"

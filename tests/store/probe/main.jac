@@ -1,5 +1,6 @@
 import os;
 import sys;
+import time;
 import from common.contract { DataError, Host, Secret }
 import from pgstorelib.store { PgStore }
 import from sqlitelib.store { SqliteStore }
@@ -19,10 +20,19 @@ def say(what: str, rows: list[Row], sort: bool = True);
 def wrote(s: dyn Store, what: str, w: Writing);
 def changes(s: dyn Store, what: str, mark: int);
 def contract(s: dyn Store);
+def quick -> dyn Store;
+def attempt(what: str, work: Callable[[], int]);
+def saves(s: dyn Store);
 
 with entry {
     try {
-        contract(opened());
+        if sys.argv[1] == "saves" {
+            saves(quick());
+        } elif sys.argv[1] == "make" {
+            quick();
+        } else {
+            contract(opened());
+        }
         print("done");
     } except DataError as e {
         print("DataError:", e);

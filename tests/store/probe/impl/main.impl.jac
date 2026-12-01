@@ -112,7 +112,11 @@ impl contract(s: dyn Store) {
         wrote(s, what, w);
         say(what, s.rows(["new1", "new2", "new3", "new4", "a", "b"]));
     }
-    wrote(s, "new, then changed", Writing(rows=[nd("c"), nd("c", 1, "{\"c\": 2}"), ed("e5", "c", "c")]));
+    wrote(
+        s,
+        "new, then changed",
+        Writing(rows=[nd("c"), nd("c", 1, "{\"c\": 2}"), ed("e5", "c", "c")]),
+    );
     wrote(s, "new, then gone", Writing(rows=[nd("d")], gone=[nd("d", 1)]));
     wrote(s, "gone twice", Writing(gone=[nd("c", 2), nd("c", 2)]));
     wrote(s, "already gone", Writing(gone=[nd("c", 2), nd("never", 1)]));
@@ -125,8 +129,10 @@ impl contract(s: dyn Store) {
         s,
         "large",
         Writing(
-            rows=[nd(f"n{i}", data="{\"i\": " + str(i) + "}", kind=f"K{i % 3}") for i in range(12000)]
-                + [ed(f"m{i}", f"n{i}", f"n{i + 1}") for i in range(3000)]
+            rows=[
+                nd(f"n{i}", data="{\"i\": " + str(i) + "}", kind=f"K{i % 3}")
+                for i in range(12000)
+            ] + [ed(f"m{i}", f"n{i}", f"n{i + 1}") for i in range(3000)],
         ),
     );
     many = s.rows([f"n{i}" for i in range(12000)] + ["missing"]);
@@ -157,4 +163,45 @@ impl contract(s: dyn Store) {
     changes(s, "just known", s.mark() - 4096);
     changes(s, "too far back", s.mark() - 4097);
     print("ahead", s.since(s.mark() + 5) is None);
+}
+
+impl quick -> dyn Store {
+    s: dyn Store = PgStore(
+        schema=sys.argv[2],
+        tls="off",
+        connect_seconds=1.0,
+        silence_seconds=1.2,
+        lock_seconds=0.4,
+        statement_seconds=1.0,
+        idle_seconds=1.0,
+        transaction_seconds=1.5,
+        write_seconds=4.0,
+    );
+    s.open(Here());
+    return s;
+}
+
+impl attempt(what: str, work: Callable[[], int]) {
+    began = time.monotonic();
+    try {
+        print(f"{what}: {work()}");
+    } except StoreConflict as e {
+        print(f"{what}: CONFLICT {e.ids}");
+    } except Exception as other {
+        print(f"{what}: {other}");
+    }
+    took = time.monotonic() - began;
+    sys.stderr.write(f"{what} took {took:.1f} s\n");
+    if took > 7.0 {
+        print("TOO LATE");
+    }
+}
+
+impl saves(s: dyn Store) {
+    attempt("first", lambda -> int { return s.write(Writing(rows=[nd("first")])); });
+    if len(sys.argv) > 3 {
+        time.sleep(float(sys.argv[3]));
+    }
+    attempt("mark", lambda -> int { return s.mark(); });
+    attempt("second", lambda -> int { return s.write(Writing(rows=[nd("second")])); });
 }

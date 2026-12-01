@@ -6,11 +6,7 @@ graph spaces {
     space nat: native { entry main; }
     space py: cpython { entry main; }
 
-    app storenative {
-        run nat;
-    }
+    app storenative { run nat; }
 
-    app storepython {
-        run py;
-    }
+    app storepython { run py; }
 }

@@ -104,6 +104,7 @@ obj PgStore(Store) {
     def removing(b: Batch) -> list[Step];
     def save(steps: list[Step], until: float) -> int;
     def find(token: str, until: float) -> int;
+    def look_up(token: str, until: float) -> int;
     def settled;
     def unknown(token: str) -> StoreError;
 }
