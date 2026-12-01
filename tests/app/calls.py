@@ -8,9 +8,9 @@ import json, sys, threading, urllib.error, urllib.request
 mode, space, ports = sys.argv[1], sys.argv[2], [int(p) for p in sys.argv[3:5]]
 
 
-def call(port, name, **args):
+def call(port, function, /, **args):
     req = urllib.request.Request(
-        f"http://127.0.0.1:{port}/__jac/call/{space}/api/{name}",
+        f"http://127.0.0.1:{port}/__jac/call/{space}/api/{function}",
         json.dumps({"args": args}).encode(), {"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
