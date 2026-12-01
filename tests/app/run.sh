@@ -23,16 +23,18 @@ trap stop EXIT
 for p in "$PORT" $((PORT + 1)) $((PORT + 2)); do
   if (exec 3<> "/dev/tcp/127.0.0.1/$p") 2>/dev/null; then echo "port $p is taken"; exit 1; fi
 done
-cp -r "$HERE/project" "$W/project"; cd "$W/project"
-printf '[project]\nname = "apptest"\n\n[packages]\npgstore = { git = "%s", rev = "%s" }\n\n[store]\nplugin = "pgstore"\n\n[store.pgstore]\ntls = "off"\n' \
-  "$GIT" "$REV" > jac.toml
-"$NEOJAC" install
-mv eco "$W/eco-first"
-"$NEOJAC" install --frozen
-grep -E '^(commit|git|rev) ' jac.lock
-"$NEOJAC" check
-for app in appnative apppython; do
-  "$NEOJAC" build $app > "$W/build.log" 2>&1 || { head -40 "$W/build.log"; exit 1; }
+for host in native cpython; do
+  echo "== $host: install, install --frozen, check, build"
+  cp -r "$HERE/project" "$W/$host"; cd "$W/$host"
+  sed "s/space web: native/space web: $host/" "$HERE/project/archwire.jac" > archwire.jac
+  printf '[project]\nname = "apptest"\n\n[packages]\npgstore = { git = "%s", rev = "%s" }\n\n[store]\nplugin = "pgstore"\n\n[store.pgstore]\ntls = "off"\n' \
+    "$GIT" "$REV" > jac.toml
+  "$NEOJAC" install
+  mv eco "$W/eco-first-$host"
+  "$NEOJAC" install --frozen
+  grep -E '^(commit|git|rev) ' jac.lock
+  "$NEOJAC" check
+  "$NEOJAC" build web > "$W/build.log" 2>&1 || { head -40 "$W/build.log"; exit 1; }
 done
 mkdir "$W/sock"
 PW=$(openssl rand -hex 16); SUPER=$(openssl rand -hex 16); printf '%s' "$SUPER" > "$W/super"
@@ -44,29 +46,28 @@ create role app login password :'pw';
 create database app owner app;
 S
 
-begin() { # app, its program, its variables' prefix, schema, instance, port: starts it, and says its process in STARTED
-  env "JAC_$3_DATA=$W/data-$1-$5" "JAC_$3_LISTEN=127.0.0.1:$6" "JAC_STORE_SCHEMA=$4" \
-    DATABASE_URL="postgresql://app:$PW@127.0.0.1:$PORT/app" "$2" >> "$W/$1-$5.log" 2>&1 < /dev/null &
+begin() { # host, its program, instance, port: starts it, and says its process in STARTED
+  env "JAC_WEB_DATA=$W/data-$1-$3" "JAC_WEB_LISTEN=127.0.0.1:$4" "JAC_STORE_SCHEMA=app_$1" \
+    DATABASE_URL="postgresql://app:$PW@127.0.0.1:$PORT/app" "$2" >> "$W/$1-$3.log" 2>&1 < /dev/null &
   STARTED=$!
   for _ in $(seq 100); do
-    if grep -q "listening on" "$W/$1-$5.log"; then return 0; fi
+    if grep -q "listening on" "$W/$1-$3.log"; then return 0; fi
     if ! kill -0 "$STARTED" 2>/dev/null; then break; fi
     sleep 0.2
   done
-  echo "FAILED: $1 did not start"; tail -5 "$W/$1-$5.log" | sed "s/$PW/[password]/g"; return 1
+  echo "FAILED: the $1 app did not start"; tail -5 "$W/$1-$3.log" | sed "s/$PW/[password]/g"; return 1
 }
-for pair in "appnative nat" "apppython py"; do
-  app=${pair% *}; space=${pair#* }; prefix=$(echo "$app" | tr '[:lower:]' '[:upper:]')
-  program=$(ls -d "$W"/project/dist/"$app"*); if [ -d "$program" ]; then program=$program/$app; fi
-  mkdir "$W/$app-calls"
+for host in native cpython; do
+  program=$(ls -d "$W/$host"/dist/web*); if [ -d "$program" ]; then program=$program/web; fi
+  mkdir "$W/calls-$host"
   for step in write read; do
-    echo "== $app: $step$([ $step = read ] && echo ', after both were restarted')"
-    : > "$W/$app-one.log"; : > "$W/$app-two.log"
-    begin "$app" "$program" "$prefix" "$app" one $((PORT + 1)); ONE=$STARTED
-    begin "$app" "$program" "$prefix" "$app" two $((PORT + 2)); TWO=$STARTED
-    (cd "$W/$app-calls" && python3 -I "$HERE/calls.py" $step "$space" $((PORT + 1)) $((PORT + 2)))
+    echo "== $host: $step$(if [ $step = read ]; then echo ', after both were restarted'; fi)"
+    : > "$W/$host-one.log"; : > "$W/$host-two.log"
+    begin "$host" "$program" one $((PORT + 1)); ONE=$STARTED
+    begin "$host" "$program" two $((PORT + 2)); TWO=$STARTED
+    (cd "$W/calls-$host" && python3 -I "$HERE/calls.py" $step web $((PORT + 1)) $((PORT + 2)))
     halt
+    if grep -qF "$PW" "$W/$host"-*.log; then echo "FAILED: a log shows the password"; exit 1; fi
   done
-  if grep -qF "$PW" "$W/$app"-*.log; then echo "FAILED: a log shows the password"; exit 1; fi
 done
 echo "all passed; $("$PGBIN/postgres" --version); $("$NEOJAC" --version)"

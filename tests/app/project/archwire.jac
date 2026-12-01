@@ -3,14 +3,9 @@ graph layers {
 }
 
 graph spaces {
-    space nat: native { api; }
-    space py: cpython { api; }
+    space web: native { api; }
 
-    app appnative {
-        run nat;
-    }
-
-    app apppython {
-        run py;
+    app web {
+        run web;
     }
 }
