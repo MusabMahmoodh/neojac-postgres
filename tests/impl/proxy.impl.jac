@@ -15,6 +15,7 @@ impl Proxy.stop {
     self.end(self.listener);
     self.listener.close();
     for s in self.held {
+        self.end(s);
         s.close();
     }
 }

@@ -136,7 +136,7 @@ impl through_bouncer(s: StoreSuite) {
             }
             print(run([program, "--version"]).out.split("\n")[0]);
         } finally {
-            bouncer.terminate();
+            bouncer.send_signal(signal.SIGQUIT);
             bouncer.wait(20);
             s.front = s.port;
             s.tag = "";
