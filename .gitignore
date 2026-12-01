@@ -1,0 +1,8 @@
+.jac/
+dist/
+eco/jac/
+.env
+.env.*
+*.pem
+*.key
+*.log
