@@ -32,6 +32,7 @@ obj Instance {
 
 obj Tally {
     has names: list[str] = ["first"],
+        refused: list[str] = [],
         hits: int = 1,
         replies: dict[str, int] = {},
         turn: threading.Lock = threading.Lock();

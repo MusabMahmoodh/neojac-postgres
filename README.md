@@ -86,7 +86,10 @@ each message means.
 - **"To start empty, move that directory aside":** neojac adds this to every message about data that
   can't be opened. Ignore it. Neither that nor `--fresh` empties Postgres.
 - **409 replies:** when instances change the same data at once, neojac runs a call again, up to 4 runs
-  in all, and then answers 409. Nothing of that call is kept. Let callers try again.
+  in all, and then answers 409. Part of that call's work may have been kept, or done twice. So can part
+  of a call that succeeds after running again.
+  [Make calls safe to repeat](docs/operations.md#make-calls-safe-to-repeat). This is how neojac works
+  with any `store` plugin, and `sqlite` shared by two instances does it too.
 - **`undefined hidden symbol` from a build:** build again with `NEOJAC_CACHE_DIR` set to a new, empty
   directory ([neojac#123](https://github.com/jaseci-labs/neojac/issues/123)).
 

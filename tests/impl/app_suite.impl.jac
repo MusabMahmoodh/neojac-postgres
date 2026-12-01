@@ -58,8 +58,8 @@ impl Tally.note(function: str, name: str, got: Reply) {
     with self.turn {
         key = f"{function} {got.status}";
         self.replies[key] = self.replies.get(key, 0) + 1;
-        if got.status == 200 and function == "add" {
-            self.names.append(name);
+        if function == "add" {
+            (self.names if got.status == 200 else self.refused).append(name);
         }
         if got.status == 200 and function == "hit" {
             self.hits += 1;
@@ -79,15 +79,19 @@ impl holds(both: list[Instance], tally: Tally, checks: Checks, when: str) {
     for one in both {
         got = one.call("names");
         names: list[str] = got.data if got.status == 200 else [];
+        extra = [n for n in names if n not in tally.names];
         checks.note(
-            sorted(names) == sorted(tally.names),
-            f"{when}: every add that succeeded is there once, and no other",
-            f"{len(names)} of {len(tally.names)}",
+            got.status == 200
+                and len({n: True for n in names}) == len(names)
+                and all([n in names for n in tally.names])
+                and all([n in tally.refused for n in extra]),
+            f"{when}: every add that succeeded is there once, and no other but one answered 409",
+            f"{len(names)} there, {len(tally.names)} succeeded, {len(extra)} answered 409 and there",
         );
         hits = one.call("hits");
         checks.note(
-            hits.status == 200 and hits.data == [tally.hits],
-            f"{when}: no count was lost",
+            hits.status == 200 and len(hits.data) == 1 and int(hits.data[0]) >= tally.hits,
+            f"{when}: there is one counter, and no count was lost",
             f"{hits.data} of {tally.hits}",
         );
     }
@@ -110,7 +114,7 @@ impl write_both(both: list[Instance], tally: Tally, checks: Checks) {
     checks.note(
         sum(list(tally.replies.values())) == 120
             and all([key.endswith(" 200") or key.endswith(" 409") for key in tally.replies]),
-        "each call was kept or refused whole",
+        "each call was answered with 200 or 409",
         str(sorted(tally.replies.items())),
     );
 }

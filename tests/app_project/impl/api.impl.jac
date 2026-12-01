@@ -1,5 +1,7 @@
 impl add(name: str) -> int {
-    root.shared ++> Item(name=name);
+    if name not in names() {
+        root.shared ++> Item(name=name);
+    }
     return len([root.shared --> [?:Item]]);
 }
 

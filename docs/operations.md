@@ -117,6 +117,24 @@ graph from Postgres, with that save in it once.
 A watcher that restarts an app which fails its health check handles this, if that check makes a call
 that reads the graph. For its message, look for `restart this instance` in the app's log.
 
+## Make calls safe to repeat
+
+When instances change the same data at once, neojac runs the calls in flight again. A save takes
+everything an instance has in memory, with what a call still running has changed so far. So if that call
+runs again, part of its work can be done twice, and if it ends with a 409, part of it can be kept
+([An app's data](https://github.com/jaseci-labs/neojac/blob/main/docs/apps/data.md)). This is so with
+every `store` plugin. In our tests of two instances, it happened with pgstore, and with `sqlite` on a
+shared file in 1 of 20 rounds.
+
+- **Look before you add.** Give what a call makes a key of its own, such as a request's id, and make it
+  only if it is not there. The call that runs again then finds it. Two instances can still add one key
+  at the same time, so no two callers may use the same key for different work.
+- **Adding to a number can count twice.** Where that matters, keep one item with its own key for each
+  thing counted, and count those.
+- **What a call does outside the graph is done again,** such as a letter or a payment. Give it a key
+  that the other service recognises as a repeat.
+- **After a 409, look before you try again.** Use the same key.
+
 ## Backups
 
 Back up the whole schema at one moment, and restore it whole. `pg_dump` does this. Give it Postgres's
