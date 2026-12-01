@@ -45,7 +45,11 @@ never goes on without TLS when that fails.
   this only on a network you trust, such as one machine.
 - **Channel binding** (SCRAM-SHA-256-PLUS) is not supported, so an address with `channel_binding` is
   refused.
-- **The server's `scram_iterations`** must be 4096 to 100000. Postgres's own default is 4096.
+- **Only SCRAM-SHA-256 password logins work.** `trust`, `cert`, `peer`, MD5 and plain passwords are
+  refused. The password must be printable ASCII.
+- **The role's password must be stored with 4096 to 100000 SCRAM rounds.** Postgres uses its
+  `scram_iterations` (4096 by default) as the password is set, so set the password again after you
+  change it.
 
 ## Time limits
 
@@ -58,7 +62,7 @@ connection slows every instance's saves.
 | A lock left by an app that stopped in the middle of a save | Postgres frees it within `transaction_seconds` |
 | A whole save, with its one repeat and the search for its token | `write_seconds` |
 | One read, with its one repeat | `read_seconds` |
-| The server sends nothing | `silence_seconds`, or the whole read's limit for one that may be large |
+| The server sends nothing | `silence_seconds`. A read that may be large waits up to half of its limit, so that it can be tried again. A first start waits up to `write_seconds` |
 | Connecting, looking up the host's name included | `connect_seconds` |
 
 - **A large save or read has more time:** one second more for each batch after the first in
@@ -70,7 +74,10 @@ connection slows every instance's saves.
 - **A hung name lookup** does not hold the app past `connect_seconds`, but its thread stays until the
   system gives up on it.
 - **Calls take turns in one instance's store,** so a slow database slows every call of that instance.
-- pgstore checks the limits against each other as the app starts, and says how they must be ordered.
+- **Reads that may be large** are of every row, of a type, of what others changed, of every caller's
+  root, and of more than 1,000 ids.
+- pgstore checks the limits of a save against each other as the app starts, and says how they must be
+  ordered. Keep `read_seconds` above twice `silence_seconds`, so that a read can be tried again.
 
 ## PgBouncer
 
@@ -78,8 +85,11 @@ pgstore is made for transaction pooling: each operation is one transaction, and 
 that transaction alone. It uses no session locks, `LISTEN`, temporary tables or named statements. The
 README says what has been tested.
 
-- **In `pgbouncer.ini`, keep `transaction_timeout` and `query_wait_timeout` above pgstore's
-  `transaction_seconds`,** or leave them at their defaults. They are PgBouncer's own settings.
+- **PgBouncer has limits of its own,** such as `transaction_timeout`, `idle_transaction_timeout` and
+  `query_timeout`. They are off by default. If you set one, make it longer than the longest
+  transaction: the largest of `transaction_seconds`, `read_seconds` and `write_seconds`, and the more
+  time that large saves and reads have. `query_wait_timeout` is how long a call waits for a server
+  connection. Keep it above `silence_seconds`.
 - **Each instance needs at most one server connection at a time.** A small pool makes calls wait.
 - TLS from the app ends at PgBouncer. Set up TLS from PgBouncer to Postgres there.
 
@@ -109,10 +119,11 @@ that reads the graph. For its message, look for `restart this instance` in the a
 
 ## Backups
 
-Back up the whole schema at one moment, and restore it whole. `pg_dump` does this:
+Back up the whole schema at one moment, and restore it whole. `pg_dump` does this. Give it Postgres's
+own address, not a pooler's:
 
 ```sh
-pg_dump --schema=my_app --format=custom --file=my_app.dump "$DATABASE_URL"
+pg_dump --schema=my_app --format=custom --file=my_app.dump 'postgresql://user@host/database'
 ```
 
 Stop every instance before you restore. An instance that keeps running has a newer graph in memory than
@@ -131,7 +142,8 @@ drop schema my_app cascade;
 A server that takes over must have every save that was confirmed. With asynchronous replication, it may
 lack the last ones. pgstore can't tell: an instance may hold a newer graph than the database, and a
 save that was reported as kept can be missing. After such a failover, restart every instance. With
-synchronous replication, confirmed saves are on both servers.
+synchronous replication (`synchronous_standby_names` set, and `synchronous_commit` at `on` or
+stronger), a confirmed save has reached a standby that was named. Fail over only to such a standby.
 
 ## Upgrades
 
@@ -150,7 +162,9 @@ synchronous replication, confirmed saves are on both servers.
 | Message | What to do |
 |---|---|
 | `has no address` | Set the variable it names |
-| `can't be reached` | Check the host, the port, the firewall and that Postgres is up |
+| `could not be reached`, `took too long` or `closed the connection` | Check the host, the port, the firewall and that Postgres is up |
+| `the graph could not be read` | As the app starts or runs. The rest says why, and the data is not damaged by it. Ignore the advice to start empty |
+| `SCRAM rounds, which must be` | Set `scram_iterations` in Postgres within the limits above, then set the role's password again |
 | `the server's certificate was refused` | Check the host's name, the certificate's dates and `ca_file` |
 | `the server does not offer TLS` | Turn on TLS in Postgres. Use `tls = "off"` only on a network you trust |
 | `the server refused the login` | Check the user, the password, the database and `pg_hba.conf` |

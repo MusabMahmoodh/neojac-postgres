@@ -174,6 +174,46 @@ impl token_kept(s: StoreSuite, program: str) {
     );
 }
 
+impl frozen_read(s: StoreSuite, program: str) {
+    schema = f"frozen_{name_of(program)}{s.tag}";
+    make(s, program, schema);
+    proxy = Proxy(port=s.port + 1, server_port=s.front, mode="mute", armed=False);
+    proxy.start();
+    got = Job(s=s, program=program, args=["edges", schema], port=s.port + 1).start().result();
+    proxy.stop();
+    note(
+        s,
+        program,
+        got.out == "edges: 0\ndone\n" and got.took < 4.0 and "muted" in proxy.log,
+        "a small read on a frozen connection is tried again on a new one",
+        f"{got.out} {got.took:.1f} s {proxy.log}",
+    );
+}
+
+impl waits_to_start(s: StoreSuite, program: str) {
+    schema = f"waits_{name_of(program)}{s.tag}";
+    def hold {
+        s.pg.sql(
+            "app",
+            f"begin; select pg_advisory_xact_lock(hashtextextended('pgstore {schema}', 0)) is "
+            f"null; "
+            "select pg_sleep(2.5) is null; commit",
+        );
+    }
+    holder = threading.Thread(target=hold);
+    holder.start();
+    time.sleep(0.7);
+    got = Job(s=s, program=program, args=["make", schema], port=s.front).start().result();
+    holder.join();
+    note(
+        s,
+        program,
+        got.out == "done\n" and got.took > 1.3,
+        "a start waits for another one's tables, past the silence limit",
+        f"{got.out} {got.took:.1f} s",
+    );
+}
+
 impl races(s: StoreSuite) {
     for program in s.programs {
         in_order(s, program);
@@ -181,6 +221,8 @@ impl races(s: StoreSuite) {
         one_moment(s, program);
         starts(s, program);
         token_kept(s, program);
+        frozen_read(s, program);
+        waits_to_start(s, program);
     }
 }
 

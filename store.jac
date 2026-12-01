@@ -93,8 +93,8 @@ obj PgStore(Store) {
     def undo(c: Connection);
 
     def ask(sql: str, params: list[Param] = []) -> list[list[str]];
-    def one_moment(groups: list[list[Statement]]) -> list[Result];
-    def many(sql: str, params: list[Param] = []) -> list[list[str]];
+    def one_moment(groups: list[list[Statement]], large: bool) -> list[Result];
+    def many(sql: str, params: list[Param], large: bool) -> list[list[str]];
     def read(limit: float, work: Callable[[float], list[Result]]) -> list[Result];
 
     def planned(w: Writing, token: str) -> list[Step];

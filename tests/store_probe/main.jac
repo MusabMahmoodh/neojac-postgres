@@ -39,6 +39,9 @@ with entry {
             bench(opened());
         } elif sys.argv[1] == "saves" {
             saves(quick());
+        } elif sys.argv[1] == "edges" {
+            s = quick();
+            attempt("edges", lambda -> int { return len(s.edges("none")); });
         } elif sys.argv[1] == "make" {
             quick();
         } elif sys.argv[1] == "add" {

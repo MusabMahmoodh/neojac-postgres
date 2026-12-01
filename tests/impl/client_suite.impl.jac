@@ -115,7 +115,13 @@ impl client_tests(w: Work, checks: Checks, port: int) {
             pg.url("127.0.0.1", port + 1),
             ca,
         );
-        s.expect("no such host", "lost: ", "none", pg.url("no-such-host.invalid"), ca);
+        s.expect(
+            "no such host",
+            "lost: the server's host name was not found",
+            "none",
+            pg.url("no-such-host.invalid"),
+            ca,
+        );
         for name in ["wronghost", "expired"] {
             pg.use(name);
             pg.reload();
@@ -140,7 +146,7 @@ impl client_tests(w: Work, checks: Checks, port: int) {
             ("huge", "lost: the server sent a message of a size"),
             ("silent", late),
             ("drip", late),
-            ("not-a-server", "lost: "),
+            ("not-a-server", "lost: the server sent a message of a size"),
             ("few-rounds", "refused: the server asks for 1 SCRAM rounds"),
             ("large-login", "lost: the server sent a message of a size"),
             ("noisy", "refused: the server refused the login: ?[2J?fake line!!!"),
@@ -155,15 +161,13 @@ impl client_tests(w: Work, checks: Checks, port: int) {
             tls="off",
             hostile="rollback",
         );
-        for mode in ["extra", "early", "twice"] {
-            s.expect(
-                f"replies out of step: {mode}",
-                "lost: the server sent ",
-                "two",
-                plain,
-                tls="off",
-                hostile=mode,
-            );
+        for (mode, want) in [
+            ("extra", "lost: the server sent "),
+            ("early", "open\nlost: the server sent a state where none can be\n"),
+            ("twice", "open\nlost: the server sent an answer that is not this statement's\n"),
+            ("more", "open\nlost: the server sent more than was asked\n"),
+        ] {
+            s.expect(f"replies out of step: {mode}", want, "two", plain, tls="off", hostile=mode);
         }
         for (mode, want) in [
             ("inject", "lost: the connection to the server failed"),

@@ -83,6 +83,12 @@ impl Proxy.serve(client: any) {
             if len(data) == 0 {
                 break;
             }
+            if self.mode == "mute" and b"repeatable read" in data and "muted" not in self.log {
+                self.log.append("muted");
+                self.held.append(client);
+                self.held.append(server);
+                return;
+            }
             at = self.first_save(data);
             if at < 0 {
                 server.sendall(data);

@@ -119,14 +119,15 @@ impl Hostile.answer(c: any) {
             }
             time.sleep(1.0);
         }
-        if self.mode in ["extra", "early", "twice"] {
+        if self.mode in ["extra", "early", "twice", "more"] {
             self.said(c);
             c.recv(4096);
             if self.mode == "early" {
                 c.sendall(b"Z\x00\x00\x00\x05I");
             } elif self.mode == "twice" {
-                c.sendall(COMPLETE[:-6]);
-                self.done(c);
+                self.done(c, COMPLETE[:-6]);
+            } elif self.mode == "more" {
+                c.sendall(b"1\x00\x00\x00\x042\x00\x00\x00\x04" + COMPLETE + b"1\x00\x00\x00\x04");
             } else {
                 self.done(c);
                 c.sendall(COMPLETE);

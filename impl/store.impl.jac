@@ -208,6 +208,7 @@ impl PgStore.lay_out {
                     there,
                 ],
                 until,
+                self.write_seconds,
             );
             e = first_error(locked);
             if e is not None {
@@ -217,7 +218,8 @@ impl PgStore.lay_out {
                 make: list[str] = []
                     if locked[1].rows[0][1] != "0"
                     else [f"create schema \"{self.schema}\""];
-                e = first_error(c.run([Statement(sql=s) for s in make + self.tables()], until));
+                made = [Statement(sql=s) for s in make + self.tables()];
+                e = first_error(c.run(made, until, self.write_seconds));
                 if e is not None {
                     raise e;
                 }
@@ -331,7 +333,7 @@ impl PgStore.ask(sql: str, params: list[Param] = []) -> list[list[str]] {
     return got[0].rows;
 }
 
-impl PgStore.one_moment(groups: list[list[Statement]]) -> list[Result] {
+impl PgStore.one_moment(groups: list[list[Statement]], large: bool) -> list[Result] {
     limit = self.read_seconds + BATCH_SECONDS * float(len(groups) - 1);
     return self.read(
         limit,
@@ -347,7 +349,7 @@ impl PgStore.one_moment(groups: list[list[Statement]]) -> list[Result] {
                 if i == len(groups) - 1 {
                     sent = sent + [Statement(sql="commit")];
                 }
-                got = c.run(sent, until, limit);
+                got = c.run(sent, until, limit / 2.0 if large else 0.0);
                 e = first_error(got);
                 if e is not None or (i == 0 and got[0].tag != "BEGIN") {
                     self.undo(c);
@@ -366,8 +368,8 @@ impl PgStore.one_moment(groups: list[list[Statement]]) -> list[Result] {
     );
 }
 
-impl PgStore.many(sql: str, params: list[Param] = []) -> list[list[str]] {
-    return self.one_moment([[Statement(sql=sql, params=params)]])[0].rows;
+impl PgStore.many(sql: str, params: list[Param], large: bool) -> list[list[str]] {
+    return self.one_moment([[Statement(sql=sql, params=params)]], large)[0].rows;
 }
 
 impl PgStore.types -> dict[str, int] {
@@ -383,7 +385,7 @@ impl PgStore.shapes -> dict[str, str] {
 
 impl PgStore.of_type(type_name: str) -> list[Row] {
     sql = f"select {COLUMNS} from {self.at('rows')} where type = $1";
-    return [row_of(r) for r in self.many(sql, [text(type_name)])];
+    return [row_of(r) for r in self.many(sql, [text(type_name)], True)];
 }
 
 impl PgStore.rows(ids: list[str]) -> list[Row] {
@@ -393,19 +395,19 @@ impl PgStore.rows(ids: list[str]) -> list[Row] {
     }
     sql = f"select {COLUMNS} from {self.at('rows')} where id = any($1)";
     if len(each) <= BATCH_IDS {
-        return [row_of(r) for r in self.many(sql, [texts(each)])];
+        return [row_of(r) for r in self.many(sql, [texts(each)], len(each) > BATCH_ROWS)];
     }
     groups = [
         [Statement(sql=sql, params=[texts(each[k:k + BATCH_IDS])])]
         for k in range(0, len(each), BATCH_IDS)
     ];
-    return [row_of(r) for got in self.one_moment(groups) for r in got.rows];
+    return [row_of(r) for got in self.one_moment(groups, True) for r in got.rows];
 }
 
 impl PgStore.edges(id: str) -> list[Row] {
     sql = f"select {COLUMNS} from {self.at('rows')} where kind = 'e' and (src = $1 or dst = $1) "
         "order by ord";
-    return [row_of(r) for r in self.many(sql, [text(id)])];
+    return [row_of(r) for r in self.many(sql, [text(id)], False)];
 }
 
 impl PgStore.mark -> int {
@@ -419,16 +421,21 @@ impl PgStore.mark -> int {
 impl PgStore.since(mark: int) -> Changed | None {
     now = f"(select mark from {self.at('meta')} where id = 1)";
     known = f"mark > $1 and $1 >= {now} - {KEPT_GONE}";
-    got = self.one_moment([
+    got = self.one_moment(
         [
-            Statement(sql=f"select mark from {self.at('meta')} where id = 1"),
-            Statement(
-                sql=f"select {COLUMNS} from {self.at('rows')} where {known} order by mark, ord",
-                params=[bigint(mark)],
-            ),
-            Statement(sql=f"select id from {self.at('gone')} where {known}", params=[bigint(mark)]),
+            [
+                Statement(sql=f"select mark from {self.at('meta')} where id = 1"),
+                Statement(
+                    sql=f"select {COLUMNS} from {self.at('rows')} where {known} order by mark, ord",
+                    params=[bigint(mark)],
+                ),
+                Statement(
+                    sql=f"select id from {self.at('gone')} where {known}", params=[bigint(mark)]
+                ),
+            ],
         ],
-    ]);
+        True,
+    );
     if len(got[0].rows) != 1 {
         raise failed_with("the store's meta table is empty");
     }
@@ -439,7 +446,8 @@ impl PgStore.since(mark: int) -> Changed | None {
 }
 
 impl PgStore.every -> Iterator[Row] {
-    for r in self.many(f"select id, kind, src, dst, version from {self.at('rows')}") {
+    sql = f"select id, kind, src, dst, version from {self.at('rows')}";
+    for r in self.many(sql, [], True) {
         yield Row(
             id=r[0], kind=r[1], type_name="", data="", src=r[2], dst=r[3], version=number(r[4])
         );
@@ -452,7 +460,7 @@ impl PgStore.root_of(user: str) -> str {
 }
 
 impl PgStore.roots -> list[str] {
-    return [r[0] for r in self.many(f"select id from {self.at('roots')}")];
+    return [r[0] for r in self.many(f"select id from {self.at('roots')}", [], True)];
 }
 
 impl PgStore.shared_root -> str {
@@ -842,6 +850,8 @@ impl PgStore.write(w: Writing) -> int {
             sent = c is not None and c.commit_sent;
         } except Refused as no {
             raise failed_with(f"nothing was saved: {no}");
+        } except ValueError as bad {
+            raise failed_with(f"nothing was saved: {bad}");
         }
         if sent {
             kept = -1;

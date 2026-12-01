@@ -223,6 +223,41 @@ impl safeguards -> list[Break] {
                 ),
             ],
         ),
+        Break(
+            name="a reply leaves nothing behind",
+            suite="client",
+            part="",
+            want="replies out of step: more",
+            edits=[Edit(path=CONNECTION, old="        self.caught_up();\n", new="", times=2)],
+        ),
+        Break(
+            name="a small read does not wait for the whole limit",
+            suite="store",
+            part="races",
+            want="a small read on a frozen connection",
+            edits=[
+                Edit(
+                    path=STORE,
+                    old="limit / 2.0 if large else 0.0",
+                    new="limit if not large else 0.0",
+                ),
+            ],
+        ),
+        Break(
+            name="a start waits as long as it may",
+            suite="store",
+            part="races",
+            want="a start waits for another one's tables",
+            edits=[
+                Edit(
+                    path=STORE,
+                    old="                until,\n"
+                        "                self.write_seconds,\n"
+                        "            );",
+                    new="                until,\n            );",
+                ),
+            ],
+        ),
     ];
 }
 

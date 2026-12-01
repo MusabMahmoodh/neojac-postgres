@@ -24,6 +24,17 @@ impl look_up(host: str, port: int, until: float) -> list[any] {
     return found;
 }
 
+impl keep_alive(s: any) {
+    try {
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1);
+        if sys.platform == "linux" {
+            s.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, 30);
+            s.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 10);
+            s.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 3);
+        }
+    } except OSError {}
+}
+
 impl failed(body: bytes) -> SqlError {
     got = fields(body);
     code = got.get("C", "");
@@ -74,12 +85,7 @@ impl Connection.reach(until: float) {
             s.settimeout(left);
             s.connect(where);
             s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1);
-            s.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1);
-            if sys.platform == "linux" {
-                s.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, 30);
-                s.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 10);
-                s.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 3);
-            }
+            keep_alive(s);
             self.sock = s;
             return;
         } except TimeoutError {
@@ -264,10 +270,11 @@ impl Connection.replies(until: float) -> Result {
             out.rows.append(row(body));
         } elif kind == "C" {
             ended = True;
-            out.tag = body[:-1].decode("ascii", "replace");
+            out.tag = readable(body[:-1].decode("ascii", "replace"));
         } elif kind == "E" {
             e = failed(body);
-            if fields(body).get("V", "") in ["FATAL", "PANIC"] {
+            got = fields(body);
+            if got.get("V", got.get("S", "")) in ["FATAL", "PANIC"] {
                 raise Lost(why=f"the server ended the connection: {e.said}", code=e.code);
             }
             ended = True;

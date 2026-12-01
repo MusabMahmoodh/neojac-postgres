@@ -44,4 +44,5 @@ obj Connection {
 }
 
 def look_up(host: str, port: int, until: float) -> list[any];
+def keep_alive(s: any);
 def failed(body: bytes) -> SqlError;
