@@ -1,0 +1,6 @@
+[project]
+name = "storeprobe"
+
+[packages]
+pgstorelib = { path = "../pgstorelib" }
+sqlitelib = { path = "../sqlitelib" }
