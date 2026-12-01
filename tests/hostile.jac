@@ -38,5 +38,7 @@ obj Hostile {
 
     def answer(c: any);
 
+    def statement(c: any);
+
     def scram(c: any);
 }

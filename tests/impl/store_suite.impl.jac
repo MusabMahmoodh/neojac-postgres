@@ -49,11 +49,25 @@ impl store_tests(w: Work, checks: Checks, port: int) {
     s = prepared(w, checks, port);
     try {
         s.pg.make();
-        s.same_replies();
-        all_broken(s);
-        races(s);
-        faults(s);
-        through_bouncer(s);
+        only = os.environ.get("ONLY", "");
+        if only != "" {
+            print("only:", only);
+        }
+        if only in ["", "same"] {
+            s.same_replies();
+        }
+        if only in ["", "broken"] {
+            all_broken(s);
+        }
+        if only in ["", "races"] {
+            races(s);
+        }
+        if only in ["", "faults"] {
+            faults(s);
+        }
+        if only == "" {
+            through_bouncer(s);
+        }
     } finally {
         s.pg.stop();
     }

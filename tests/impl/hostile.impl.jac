@@ -109,6 +109,16 @@ impl Hostile.answer(c: any) {
         self.scram(c);
         self.auth(c, 0);
         self.ready(c);
+        if self.mode == "rollback" {
+            for (tag, state) in [(b"BEGIN", b"T"), (b"INSERT 0 1", b"T"), (b"ROLLBACK", b"I")] {
+                self.statement(c);
+                done = struct.pack("!I", len(tag) + 5) + tag;
+                c.sendall(
+                    b"1\x00\x00\x00\x042\x00\x00\x00\x04C" + done + b"\x00Z\x00\x00\x00\x05" + state
+                );
+            }
+            time.sleep(1.0);
+        }
         if self.mode in ["extra", "early", "twice"] {
             self.said(c);
             c.recv(4096);
@@ -123,6 +133,16 @@ impl Hostile.answer(c: any) {
             }
             time.sleep(1.0);
         }
+    }
+}
+
+impl Hostile.statement(c: any) {
+    kind = b"";
+    while kind != b"S" {
+        head = self.need(c, 5);
+        size: int = struct.unpack("!I", head[1:])[0];
+        self.need(c, size - 4);
+        kind = head[:1];
     }
 }
 

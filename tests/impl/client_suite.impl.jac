@@ -147,6 +147,14 @@ impl client_tests(w: Work, checks: Checks, port: int) {
         ] {
             s.expect(f"a made-up server: {mode}", want, "none", plain, tls="off", hostile=mode);
         }
+        s.expect(
+            "COMMIT that is answered with ROLLBACK",
+            "open\nsql error: the server answered ROLLBACK to COMMIT (40000)\n",
+            "commit",
+            plain,
+            tls="off",
+            hostile="rollback",
+        );
         for mode in ["extra", "early", "twice"] {
             s.expect(
                 f"replies out of step: {mode}",

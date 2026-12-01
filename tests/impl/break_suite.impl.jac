@@ -1,0 +1,280 @@
+impl safeguards -> list[Break] {
+    return [
+        Break(
+            name="the server's certificate is checked",
+            suite="client",
+            part="",
+            want="another CA",
+            edits=[
+                Edit(
+                    path=CONNECTION,
+                    old=HELLO,
+                    new="    ctx.check_hostname = False;\n    ctx.verify_mode = ssl.CERT_NONE;\n"
+                        + HELLO,
+                ),
+            ],
+        ),
+        Break(
+            name="the server's signature is checked",
+            suite="client",
+            part="",
+            want="a made-up server: signature",
+            edits=[
+                Edit(
+                    path=LOGIN,
+                    old="or not hmac.compare_digest(decoded(last[2:]), self.signature)",
+                    new="or len(decoded(last[2:])) != 32",
+                ),
+            ],
+        ),
+        Break(
+            name="SCRAM's rounds have bounds",
+            suite="client",
+            part="",
+            want="a made-up server: few-rounds",
+            edits=[
+                Edit(
+                    path=LOGIN,
+                    old="if rounds < FEWEST_ROUNDS or rounds > MOST_ROUNDS {",
+                    new="if rounds < FEWEST_ROUNDS - 4095 or rounds > MOST_ROUNDS {",
+                ),
+            ],
+        ),
+        Break(
+            name="messages are small before the login ends",
+            suite="client",
+            part="",
+            want="a made-up server: large-login",
+            edits=[
+                Edit(
+                    path="client/wire.jac",
+                    old="MOST_LOGIN: int = 65536",
+                    new="MOST_LOGIN: int = 99999999",
+                ),
+            ],
+        ),
+        Break(
+            name="what a server says is made readable",
+            suite="client",
+            part="",
+            want="a made-up server: noisy",
+            edits=[
+                Edit(
+                    path=WIRE,
+                    old="c if c.isprintable() else \"?\" for c in text[:200]",
+                    new="c for c in text[:200]",
+                ),
+            ],
+        ),
+        Break(
+            name="an answer is its own statement's",
+            suite="client",
+            part="",
+            want="replies out of step: extra",
+            edits=[
+                Edit(
+                    path=CONNECTION,
+                    old="(ended or begun != \"12\")",
+                    new="(ended or begun == \"21\")",
+                ),
+            ],
+        ),
+        Break(
+            name="COMMIT counts as sent before it is",
+            suite="client",
+            part="",
+            want="cut at COMMIT: reply",
+            edits=[Edit(path=CONNECTION, old="    self.commit_sent = True;\n", new="")],
+        ),
+        Break(
+            name="the answer to COMMIT is checked",
+            suite="client",
+            part="",
+            want="COMMIT that is answered with ROLLBACK",
+            edits=[Edit(path=CONNECTION, old="got.tag != \"COMMIT\"", new="got.tag == \"\"")],
+        ),
+        Break(
+            name="versions are checked",
+            suite="store",
+            part="same",
+            want="storenative: the same replies",
+            edits=[
+                Edit(
+                    path=STORE,
+                    old="where m.id = 1 and r.id = u.id and r.version = u.version returning r.id",
+                    new="where m.id = 1 and r.id = u.id and u.version > 0 returning r.id",
+                ),
+            ],
+        ),
+        Break(
+            name="a save's token is looked up",
+            suite="store",
+            part="broken",
+            want="cut_reply",
+            edits=[Edit(path=STORE, old="kept = self.look_up(token, until);", new="kept = -1;")],
+        ),
+        Break(
+            name="the server frees an abandoned lock",
+            suite="store",
+            part="broken",
+            want="cut_hold",
+            edits=[
+                Edit(
+                    path=STORE,
+                    old="set_config('transaction_timeout',",
+                    new="set_config('application_name',",
+                ),
+            ],
+        ),
+        Break(
+            name="an instance stops after an unknown save that was kept",
+            suite="store",
+            part="broken",
+            want="dark_kept",
+            edits=[
+                Edit(
+                    path=STORE,
+                    old=AFTER,
+                    new="                self.pending = \"\";\n"
+                        "                self.stopped = False;\n"
+                        "            }\n"
+                        "        }\n"
+                        "    }\n",
+                ),
+            ],
+        ),
+        Break(
+            name="one locked counter orders the saves (a sequence does not)",
+            suite="store",
+            part="races",
+            want="a reader misses no save when the first one's COMMIT is late",
+            edits=[
+                Edit(
+                    path=STORE,
+                    old="    return [\n        f\"create table {self.at('meta')} (id integer",
+                    new="    return [\n"
+                        "        f\"create sequence {self.at('seq')}\",\n"
+                        "        f\"create table {self.at('meta')} (id integer",
+                ),
+                Edit(
+                    path=STORE,
+                    old="sql=f\"update {meta} set mark = mark + 1, ord = ord + $1 where id = 1 "
+                        "returning mark\"",
+                    new="sql=f\"select set_config('pgstore.mark', "
+                        "nextval('{self.at('seq')}')::text, true)::bigint + $1 * 0\"",
+                ),
+                Edit(path=STORE, old="m.mark", new=NOW, times=3),
+                Edit(
+                    path=STORE,
+                    old="got = self.ask(f\"select mark from {self.at('meta')} where id = 1\");",
+                    new="got = self.ask(f\"select last_value from {self.at('seq')}\");",
+                ),
+            ],
+        ),
+        Break(
+            name="reads are of one moment",
+            suite="store",
+            part="races",
+            want="since is of one moment",
+            edits=[
+                Edit(
+                    path=STORE,
+                    old="begin isolation level repeatable read, read only",
+                    new="begin isolation level read committed, read only",
+                ),
+            ],
+        ),
+        Break(
+            name="tokens outlive the look-up",
+            suite="store",
+            part="races",
+            want="a save is still found by its token after 150 others",
+            edits=[
+                Edit(
+                    path="store.jac",
+                    old="KEPT_TOKENS: str = \"1 hour\"",
+                    new="KEPT_TOKENS: str = \"1 second\"",
+                ),
+            ],
+        ),
+        Break(
+            name="a start that waited looks again",
+            suite="store",
+            part="races",
+            want="20 start at once on an empty database",
+            edits=[
+                Edit(
+                    path=STORE,
+                    old="if locked[1].rows[0][0] == \"0\" {",
+                    new="if locked[1].rows[0][0] == \"0\" or not found {",
+                ),
+            ],
+        ),
+        Break(
+            name="a large save has more time",
+            suite="store",
+            part="faults",
+            want="100,000 rows saved",
+            edits=[
+                Edit(
+                    path="store.jac",
+                    old="BATCH_SECONDS: float = 1.0",
+                    new="BATCH_SECONDS: float = 0.0",
+                ),
+            ],
+        ),
+    ];
+}
+
+impl broken_copy(w: Work, b: Break, place: str) -> str {
+    shutil.copytree(w.repo, place, ignore=shutil.ignore_patterns(".git", ".jac", "dist", "eco"));
+    for e in b.edits {
+        path = os.path.join(place, e.path);
+        with open(path) as f {
+            text = f.read();
+        }
+        if text.count(e.old) != e.times {
+            return f"{e.path} has its text {text.count(e.old)} times, not {e.times}: {e.old[:80]}";
+        }
+        with open(path, "w") as f {
+            f.write(text.replace(e.old, e.new));
+        }
+    }
+    return "";
+}
+
+impl break_tests(w: Work, checks: Checks, port: int) {
+    only = os.environ.get("BREAK", "");
+    for (i, b) in enumerate(safeguards()) {
+        if only not in b.name {
+            continue;
+        }
+        place = w.at(f"broken{i}");
+        wrong = broken_copy(w, b, place);
+        if wrong != "" {
+            checks.note(False, f"without it, a test fails: {b.name}", wrong);
+            continue;
+        }
+        got = run(
+            [w.neojac, "run", "pgstoretests", "--", b.suite],
+            env={
+                "WORK": os.path.join(place, "work"),
+                "PORT": str(port),
+                "ONLY": b.part,
+                "PGBOUNCER": "",
+            },
+            cwd=os.path.join(place, "tests"),
+            limit=1500.0,
+        );
+        failed = [line for line in got.out.split("\n") if line.startswith("FAILED: ")];
+        caught = any([b.want in line for line in failed]);
+        checks.note(
+            got.code == 1 and "checks," in got.out and caught,
+            f"without it, a test fails: {b.name}",
+            "; ".join([line[8:68] for line in failed[:4]])
+                if caught
+                else f"exit {got.code}: {'; '.join(failed)[:600]} {got.err[-900:]}",
+        );
+        shutil.rmtree(place);
+    }
+}

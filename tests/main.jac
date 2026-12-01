@@ -4,11 +4,14 @@ import sys;
 with entry {
     asked = sys.argv[1:];
     if len(asked) == 0
-        or not all([a in ["check", "client", "store", "app", "bench", "appbench"] for a in asked])
+        or not all([
+            a in ["check", "client", "store", "app", "breaks", "bench", "appbench"]
+            for a in asked
+        ])
     {
         sys.stderr.write(
-            "usage: neojac run pgstoretests -- check | client | store | app | bench | appbench "
-            "...\n",
+            "usage: neojac run pgstoretests -- check | client | store | app | breaks | bench | "
+            "appbench ...\n",
         );
         sys.exit(2);
     }
@@ -37,6 +40,9 @@ with entry {
     checks = Checks();
     if "check" in asked {
         check_tests(w, checks);
+    }
+    if "breaks" in asked {
+        break_tests(w, checks, port);
     }
     if "client" in asked {
         client_tests(w, checks, port);
