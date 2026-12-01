@@ -3,14 +3,17 @@
 `pgstore` is a `store` plugin for [neojac](https://github.com/jaseci-labs/neojac). It keeps an app's
 graph in Postgres, so that several instances of the app can share it. The app's modules do not change.
 
-**Status: in development. Try it with data you can lose, and not in production.** See
-[What has been tested](#what-has-been-tested). There is no release yet, so install a commit.
+**Status: new.** There is no release yet, so install a commit. It has been tested as
+[below](#what-has-been-tested), and has not run in production for long. Try it on a staging copy first,
+with backups you have restored once. [Running an app on pgstore](docs/operations.md) is for whoever runs
+it.
 
 This is a community plugin. It is not part of neojac and is not an official neojac plugin.
 
 ## Install it
 
-It needs Postgres 17 or newer, with a UTF-8 database, and neojac 0.5.7 (older ones have not been tried).
+It needs Postgres 17 or newer, with a UTF-8 database. It has been tested with neojac 0.5.8. Others may
+work, but have not been tested with this version of pgstore.
 In the app's `jac.toml`, with the full hash of a commit of this repository as the `rev`:
 
 ```toml
@@ -73,15 +76,17 @@ the user's name unless you give them. Write special characters in the password a
 
 ## When something goes wrong
 
-- **A save whose connection is lost** is looked up by its token, and is tried again at most once. It is
-  not kept twice.
-- **"may or may not have been kept":** the lookup could not finish in time. The next call looks it up
-  again. If the save was not kept, the app goes on.
-- **"restart this instance":** that save was kept, or it is too late to find out. The instance refuses
-  every call until you restart it, because neojac would otherwise show new nodes twice in its memory.
-  The data in Postgres is whole.
+A save whose connection is lost is looked up by its token and tried again at most once, so it is never
+kept twice. If its result can't be found out in time, the call fails and says that it "may or may not
+have been kept". If it turns out that it was kept, **the instance refuses every call and says "restart
+this instance"**: neojac would otherwise show the same new node twice. The data in Postgres is whole.
+[Running an app on pgstore](docs/operations.md#when-a-saves-result-is-unknown) has the details, and what
+each message means.
+
 - **"To start empty, move that directory aside":** neojac adds this to every message about data that
-  can't be opened. It does not apply here: neither that nor `--fresh` empties Postgres.
+  can't be opened. Ignore it. Neither that nor `--fresh` empties Postgres.
+- **409 replies:** when instances change the same data at once, neojac runs a call again, up to 4 runs
+  in all, and then answers 409. Nothing of that call is kept. Let callers try again.
 - **`undefined hidden symbol` from a build:** build again with `NEOJAC_CACHE_DIR` set to a new, empty
   directory ([neojac#123](https://github.com/jaseci-labs/neojac/issues/123)).
 
@@ -95,22 +100,51 @@ It does not cover a failover to a server that had not received a save.
 
 ## What has been tested
 
-On Linux x86_64, with neojac 0.5.7 and Postgres 18.6, in native and cpython apps:
+On Linux x86_64, with neojac 0.5.8, in native and cpython spaces. The tests make their own servers,
+certificates and passwords.
 
-- The client's TLS, logins, time limits, misbehaving servers, and connections cut at COMMIT.
-- The same calls to the store as neojac's `sqlite` plugin gets, with the same replies.
-- Saves cut at each step, a lock left behind, and saves left unknown, with short time limits.
-- Two instances of an app on one machine that share a graph and write at once, and a restart of both.
+| What | Postgres |
+|---|---|
+| TLS, logins, time limits, misbehaving servers, replies out of step, connections cut at COMMIT | 17.12, 18.6, 19.0 |
+| The same calls as neojac's `sqlite` plugin gets, with the same replies | 17.12, 18.6, 19.0 |
+| Saves cut at each step, a lock left behind, saves left unknown | 17.12, 18.6, 19.0, and PgBouncer 1.25.1 |
+| 2, 4 and 8 writers on separate rows and on one row, reads of one moment, 20 starts at once, a frozen connection | 17.12, 18.6, 19.0, and PgBouncer 1.25.1 |
+| A restart, a hang, ended connections, a read-only server and no free connections while saving; a role with only the rows' rights; 100,000 rows in one save | 17.12, 18.6, 19.0, not through PgBouncer |
+| Apps that install it from git: two instances that write at once, restarts, the same replies as with `sqlite`, and an unknown save | 18.6 |
 
-Not tested yet: PgBouncer or any other pooler, Postgres 17 and 19, a server that stops or restarts
-while an app runs, a role without the right to create the schema, large graphs, long runs, and speed.
-Expect calls to be slower than with `sqlite`, since each one asks the server at least once.
+PgBouncer was in transaction mode with 2 server connections. Each safeguard is also taken out in turn,
+to see that the test named for it fails.
+
+**Not tested:** a failover to another server, days of steady use, more than 100,000 rows, other
+poolers, other systems, real providers, signing in across machines, and a host name with several
+addresses.
+
+## Speed and memory
+
+SPEED_TABLE
 
 ## Run the tests
 
-`neojac test client/address.jac` (and `client/wire.jac`, `client/login.jac`) need no database.
-`tests/client/run.sh`, `tests/store/run.sh` and `tests/app/run.sh` each start a Postgres of their own.
-The top of each says what it needs.
+The tests are in Jac, in `tests/`. They need `openssl` 3.5, `git` and a Postgres's programs, and start
+servers of their own on 127.0.0.1, on the 30 ports from `PORT` (55900).
+
+```sh
+cd tests
+export NEOJAC=/path/to/neojac PGBIN=/usr/lib/postgresql/18/bin
+WORK=/tmp/pgstore-1 neojac run pgstoretests -- check client store
+```
+
+| Suite | What it does |
+|---|---|
+| `check` | Formats, wiring, checks, and the tests that need no database |
+| `client`, `store` | The client and the store, with real servers. Set `PGBOUNCER` to its program to test through it too |
+| `app` | Installs the plugin from `GIT` (this repository unless set) at the commit `REV`, and runs apps |
+| `breaks` | Takes out each safeguard in a copy. It takes about an hour |
+| `bench`, `appbench` | Speed and memory. `appbench` needs `REV`, as `app` does |
+
+`WORK` must not exist yet. The tests leave it there, and it holds that run's passwords and keys,
+readable by you alone. Delete it when you are done. If a run is stopped halfway, its Postgres may still
+be running: stop it with `pg_ctl -D <its directory in WORK> stop`.
 
 ## License
 

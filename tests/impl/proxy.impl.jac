@@ -39,7 +39,25 @@ impl Proxy.end(s: any) {
     } except OSError {}
 }
 
+impl Proxy.deliver(due: queue.Queue[tuple[float, bytes]], client: any) {
+    try {
+        while True {
+            (at, data) = due.get();
+            if len(data) == 0 {
+                break;
+            }
+            time.sleep(max(0.0, at - time.monotonic()));
+            client.sendall(data);
+        }
+    } except OSError {}
+    self.end(client);
+}
+
 impl Proxy.back(server: any, client: any, cut: threading.Event) {
+    due: queue.Queue[tuple[float, bytes]] = queue.Queue();
+    if self.delay > 0.0 {
+        threading.Thread(target=self.deliver, args=(due, client), daemon=True).start();
+    }
     try {
         while True {
             data: bytes = server.recv(65536);
@@ -50,12 +68,17 @@ impl Proxy.back(server: any, client: any, cut: threading.Event) {
                 break;
             }
             if self.delay > 0.0 {
-                time.sleep(self.delay);
+                due.put((time.monotonic() + self.delay, data));
+            } else {
+                client.sendall(data);
             }
-            client.sendall(data);
         }
     } except OSError {}
-    self.end(client);
+    if self.delay > 0.0 {
+        due.put((0.0, b""));
+    } else {
+        self.end(client);
+    }
 }
 
 impl Proxy.first_save(data: bytes) -> int {

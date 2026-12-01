@@ -191,9 +191,10 @@ impl safeguards -> list[Break] {
             want="a save is still found by its token after 150 others",
             edits=[
                 Edit(
-                    path="store.jac",
-                    old="KEPT_TOKENS: str = \"1 hour\"",
-                    new="KEPT_TOKENS: str = \"1 second\"",
+                    path=STORE,
+                    old="where at < clock_timestamp() - interval '{KEPT_TOKENS}'",
+                    new="where '{KEPT_TOKENS}' <> '' and mark < (select mark from {meta} where id "
+                        "= 1) - 5",
                 ),
             ],
         ),

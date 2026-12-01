@@ -1,3 +1,4 @@
+import queue;
 import socket;
 import threading;
 import time;
@@ -24,6 +25,8 @@ obj Proxy {
     def accept;
 
     def end(s: any);
+
+    def deliver(due: queue.Queue[tuple[float, bytes]], client: any);
 
     def back(server: any, client: any, cut: threading.Event);
 
