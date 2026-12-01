@@ -29,6 +29,7 @@ test "the example of RFC 7677" {
         );
     s.check(SIGNED);
     assert s.checked;
+    assert "pencil" not in repr(s);
 }
 
 test "a server that does not know the password is refused" {
@@ -62,6 +63,7 @@ test "a first reply that is not SCRAM's is refused" {
         f"r={OURS}{THEIRS},s=*,i=4096",
         f"r={OURS}{THEIRS},s={SALT},i=0",
         f"r={OURS}{THEIRS},s={SALT},i=-1",
+        f"r={OURS}{THEIRS},s={SALT},i=4095",
         f"r={OURS}{THEIRS},s={SALT},i=",
         f"r={OURS}{THEIRS},s={SALT},i=100001",
         f"r={OURS}{THEIRS},s={SALT},i=99999999999999999999",

@@ -1,5 +1,5 @@
 impl Incoming.add(more: bytes) {
-    self.held = self.held[self.at:] + more;
+    self.held = self.held[self.at:] + more if self.at < len(self.held) else more;
     self.at = 0;
 }
 
@@ -12,7 +12,8 @@ impl Incoming.wanted -> int {
         raise Lost(why="the server sent a message of no known kind");
     }
     size: int = struct.unpack_from("!I", self.held, self.at + 1)[0];
-    if size < 4 or size > MOST {
+    most = MOST_LOGIN if self.login else (MOST if self.held[self.at] == ord("D") else MOST_OTHER);
+    if size < 4 or size > most {
         raise Lost(why="the server sent a message of a size that can't be");
     }
     return 1 + size - have;
@@ -137,6 +138,10 @@ impl fields(body: bytes) -> dict[str, str] {
         }
     }
     return out;
+}
+
+impl readable(text: str) -> str {
+    return "".join([c if c.isprintable() else "?" for c in text[:200]]);
 }
 
 impl status(body: bytes) -> tuple[str, str] {

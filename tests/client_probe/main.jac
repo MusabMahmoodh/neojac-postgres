@@ -32,6 +32,11 @@ with entry {
             errors(c);
         } elif step == "commit" {
             saved(c);
+        } elif step == "two" {
+            for _ in range(2) {
+                c.run([Statement(sql="select")], soon());
+                print("answered");
+            }
         } elif step == "sleep" {
             one(c, Statement(sql="select pg_sleep(20)"));
         }

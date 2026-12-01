@@ -6,7 +6,9 @@ glob PROTOCOL: int = 196608,
      BIGINT: int = 20,
      TEXTS: int = 1009,
      BIGINTS: int = 1016,
-     MOST: int = 1073741823;
+     MOST: int = 1073741823,
+     MOST_OTHER: int = 1048576,
+     MOST_LOGIN: int = 65536;
 
 obj Param {
     has type_id: int,
@@ -20,7 +22,8 @@ obj Statement {
 
 obj Incoming {
     has held: bytes = b"",
-        at: int = 0;
+        at: int = 0,
+        login: bool = True;
 
     def add(more: bytes);
     def wanted -> int;
@@ -41,3 +44,4 @@ def encode(s: Statement) -> bytes;
 def row(body: bytes) -> list[str];
 def fields(body: bytes) -> dict[str, str];
 def status(body: bytes) -> tuple[str, str];
+def readable(text: str) -> str;

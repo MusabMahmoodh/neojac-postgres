@@ -3,6 +3,10 @@ impl Scram.postinit {
     self.checked = False;
 }
 
+impl Scram.__repr__ -> str {
+    return "Scram(...)";
+}
+
 impl ascii_text(said: bytes) -> str {
     try {
         return said.decode("ascii");
@@ -57,9 +61,10 @@ impl Scram.answer(said: bytes) -> bytes {
         raise Refused(why="the server's login message is not SCRAM's");
     }
     rounds = int(count);
-    if rounds < 1 or rounds > MOST_ROUNDS {
+    if rounds < FEWEST_ROUNDS or rounds > MOST_ROUNDS {
         raise Refused(
-            why=f"the server asks for {rounds} SCRAM rounds, over the most allowed, {MOST_ROUNDS}"
+            why=f"the server asks for {rounds} SCRAM rounds, which must be {FEWEST_ROUNDS} to "
+                f"{MOST_ROUNDS}",
         );
     }
     last = "c=biws,r=" + nonce;

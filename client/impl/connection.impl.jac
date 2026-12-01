@@ -8,6 +8,8 @@ impl look_up(host: str, port: int, until: float) -> list[any] {
             }
         } except OSError {
             why.append("the server's host name was not found");
+        } except ValueError {
+            why.append("the server's host name is not one that can be looked up");
         }
     }
     asking = threading.Thread(target=ask, daemon=True);
@@ -24,15 +26,20 @@ impl look_up(host: str, port: int, until: float) -> list[any] {
 
 impl failed(body: bytes) -> SqlError {
     got = fields(body);
-    return SqlError(code=got.get("C", ""), said=got.get("M", "the server gave no message"));
+    code = got.get("C", "");
+    known = len(code) == 5 and all([c in "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ" for c in code]);
+    return SqlError(
+        code=code if known else "no code", said=readable(got.get("M", "the server gave no message"))
+    );
 }
 
 impl Connection.postinit {
     self.sock = None;
     self.incoming = Incoming();
-    self.settings = {};
+    self.encoding = "";
     self.state = "";
     self.commit_sent = False;
+    self.patience = 0.0;
 }
 
 impl Connection.close {
@@ -47,7 +54,7 @@ impl Connection.close {
 }
 
 impl Connection.allow(until: float) {
-    left = min(self.silence, until - time.monotonic());
+    left = min(max(self.silence, self.patience), until - time.monotonic());
     if left <= 0.0 or self.sock is None {
         raise TimeoutError("timed out");
     }
@@ -56,10 +63,9 @@ impl Connection.allow(until: float) {
 
 impl Connection.reach(until: float) {
     last = "the server could not be reached";
-    for (family, kind, proto, _name, where) in look_up(
-        self.address.host, self.address.port, until
-    ) {
-        left = until - time.monotonic();
+    found = look_up(self.address.host, self.address.port, until);
+    for (i, (family, kind, proto, _name, where)) in enumerate(found) {
+        left = (until - time.monotonic()) / float(len(found) - i);
         if left <= 0.0 {
             raise Lost(why="connecting to the server took too long");
         }
@@ -68,6 +74,12 @@ impl Connection.reach(until: float) {
             s.settimeout(left);
             s.connect(where);
             s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1);
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1);
+            if sys.platform == "linux" {
+                s.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, 30);
+                s.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 10);
+                s.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 3);
+            }
             self.sock = s;
             return;
         } except TimeoutError {
@@ -178,19 +190,17 @@ impl Connection.login(until: float) {
             } else {
                 step = -2;
             }
-        } elif kind == "S" {
-            (name, value) = status(body);
-            self.settings[name] = value;
         } elif kind == "Z" {
             if not scram.checked or step != -2 or body != b"I" {
                 raise Refused(why="the server ended the login early");
             }
-            if self.settings.get("client_encoding", "") != "UTF8" {
+            if self.encoding != "UTF8" {
                 raise Refused(why="the server does not use UTF8 with this connection");
             }
+            self.incoming.login = False;
             self.state = "I";
             return;
-        } elif kind not in ["K", "N", "v"] {
+        } elif not self.noted(kind, body) and kind not in ["K", "v"] {
             raise Lost(why="the server sent a message that does not belong in a login");
         }
     }
@@ -199,8 +209,9 @@ impl Connection.login(until: float) {
 impl Connection.open(until: float) {
     self.close();
     self.incoming = Incoming();
-    self.settings = {};
+    self.encoding = "";
     self.commit_sent = False;
+    self.patience = 0.0;
     done = False;
     try {
         self.reach(until);
@@ -220,44 +231,78 @@ impl Connection.open(until: float) {
     }
 }
 
+impl Connection.noted(kind: str, body: bytes) -> bool {
+    if kind == "S" {
+        (name, value) = status(body);
+        if name == "client_encoding" {
+            self.encoding = value;
+        }
+    }
+    return kind in ["S", "N", "A"];
+}
+
+impl Connection.caught_up {
+    got = self.incoming.take();
+    while got is not None {
+        if not self.noted(got[0], got[1]) {
+            raise Lost(why="the server sent more than was asked");
+        }
+        got = self.incoming.take();
+    }
+}
+
 impl Connection.replies(until: float) -> Result {
     out = Result();
+    ended = False;
+    begun = "";
     forever {
         (kind, body) = self.next(until);
+        if kind in ["D", "C"] and (ended or begun != "12") {
+            raise Lost(why="the server sent an answer that is not this statement's");
+        }
         if kind == "D" {
             out.rows.append(row(body));
         } elif kind == "C" {
+            ended = True;
             out.tag = body[:-1].decode("ascii", "replace");
         } elif kind == "E" {
             e = failed(body);
             if fields(body).get("V", "") in ["FATAL", "PANIC"] {
                 raise Lost(why=f"the server ended the connection: {e.said}", code=e.code);
             }
+            ended = True;
             out.error = e;
-        } elif kind == "S" {
-            (name, value) = status(body);
-            self.settings[name] = value;
         } elif kind == "Z" {
-            if body not in [b"I", b"T", b"E"] {
-                raise Lost(why="the server sent a state that can't be");
+            if not ended or body not in [b"I", b"T", b"E"] {
+                raise Lost(why="the server sent a state where none can be");
             }
             self.state = body.decode("ascii");
             return out;
-        } elif kind not in ["1", "2", "I", "N", "A"] {
+        } elif kind in ["1", "2"] {
+            begun += kind;
+        } elif not self.noted(kind, body) {
             raise Lost(why="the server sent a message that does not belong in a reply");
         }
     }
 }
 
-impl Connection.run(statements: list[Statement], until: float) -> list[Result] {
+impl Connection.run(
+    statements: list[Statement], until: float, patience: float = 0.0
+) -> list[Result] {
+    self.patience = patience;
     data = b"".join([encode(s) for s in statements]);
     if self.sock is None {
         raise Lost(why="there is no connection");
     }
     done = False;
     try {
+        self.caught_up();
         self.send(data, until);
         out = [self.replies(until) for _ in statements];
+        self.caught_up();
+        if self.encoding != "UTF8" {
+            raise Lost(why="the server no longer uses UTF8 with this connection");
+        }
         done = True;
         return out;
     } except TimeoutError {

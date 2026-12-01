@@ -1,0 +1,111 @@
+impl Proxy.postinit {
+    self.listener = None;
+    self.turn = threading.Lock();
+    self.broken_at = -1.0;
+    self.held = [];
+    self.log = [];
+}
+
+impl Proxy.start {
+    self.listener = socket.create_server(("127.0.0.1", self.port));
+    threading.Thread(target=self.accept, daemon=True).start();
+}
+
+impl Proxy.stop {
+    self.end(self.listener);
+    self.listener.close();
+    for s in self.held {
+        s.close();
+    }
+}
+
+impl Proxy.accept {
+    try {
+        while True {
+            (c, _where) = self.listener.accept();
+            if self.broken_at >= 0.0 and time.monotonic() - self.broken_at < self.dark {
+                c.close();
+                continue;
+            }
+            threading.Thread(target=self.serve, args=(c,), daemon=True).start();
+        }
+    } except OSError {}
+}
+
+impl Proxy.end(s: any) {
+    try {
+        s.shutdown(socket.SHUT_RDWR);
+    } except OSError {}
+}
+
+impl Proxy.back(server: any, client: any, cut: threading.Event) {
+    try {
+        while True {
+            data: bytes = server.recv(65536);
+            if len(data) > 0 and cut.is_set() {
+                self.log.append("dropped" if b"COMMIT\x00" in data else "dropped another answer");
+            }
+            if len(data) == 0 or cut.is_set() {
+                break;
+            }
+            client.sendall(data);
+        }
+    } except OSError {}
+    self.end(client);
+}
+
+impl Proxy.first_save(data: bytes) -> int {
+    mark = b"set mark = mark + 1" if self.mode in ["begun", "hold"] else b"\x00commit\x00";
+    at = data.find(mark);
+    with self.turn {
+        if at >= 0 and self.broken_at < 0.0 {
+            self.broken_at = time.monotonic();
+            return at;
+        }
+    }
+    return -1;
+}
+
+impl Proxy.serve(client: any) {
+    server = socket.create_connection(("127.0.0.1", self.server_port));
+    cut = threading.Event();
+    threading.Thread(target=self.back, args=(server, client, cut), daemon=True).start();
+    try {
+        while True {
+            data: bytes = client.recv(1048576);
+            if len(data) == 0 {
+                break;
+            }
+            at = self.first_save(data);
+            if at < 0 {
+                server.sendall(data);
+                continue;
+            }
+            cut.set();
+            if self.mode == "hold" {
+                if data[-5:] != b"S\x00\x00\x00\x04" {
+                    self.log.append("the batch did not end with a Sync");
+                    break;
+                }
+                server.sendall(data[:-5]);
+                self.held.append(server);
+                self.log.append("held");
+                self.end(client);
+                return;
+            }
+            start = at - 5;
+            if self.mode == "part" {
+                server.sendall(data[:start + 7]);
+            } elif self.mode == "reply" {
+                server.sendall(data);
+            } elif self.mode == "before" and start > 0 {
+                server.sendall(data[:start]);
+            }
+            self.log.append("cut");
+            time.sleep(0.4);
+            break;
+        }
+    } except OSError {}
+    self.end(client);
+    self.end(server);
+}

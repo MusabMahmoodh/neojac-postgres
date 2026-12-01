@@ -1,0 +1,52 @@
+import os;
+import sys;
+
+with entry {
+    asked = sys.argv[1:];
+    if len(asked) == 0 or not all([a in ["client", "store", "app"] for a in asked]) {
+        sys.stderr.write("usage: neojac run pgstoretests -- client | store | app ...\n");
+        sys.exit(2);
+    }
+    os.umask(63);
+    w = Work(
+        neojac=needed("NEOJAC"),
+        pgbin=needed("PGBIN"),
+        dir=os.path.abspath(needed("WORK")),
+        repo=os.path.dirname(os.getcwd()),
+    );
+    if not os.path.exists(os.path.join(w.repo, "store.jac")) {
+        sys.stderr.write("run this in the tests directory\n");
+        sys.exit(2);
+    }
+    os.mkdir(w.dir);
+    if os.environ.get("NEOJAC_CACHE_DIR", "") == "" {
+        os.environ["NEOJAC_CACHE_DIR"] = w.at("cache");
+    }
+    port = int(os.environ.get("PORT", "55900"));
+    for p in range(port, port + 30) {
+        if not free(p) {
+            sys.stderr.write(f"port {p} is taken: set PORT to the first of 30 free ones\n");
+            sys.exit(2);
+        }
+    }
+    checks = Checks();
+    if "client" in asked {
+        client_tests(w, checks, port);
+    }
+    if "store" in asked {
+        store_tests(w, checks, port + 10);
+    }
+    if "app" in asked {
+        app_tests(
+            w,
+            checks,
+            port + 20,
+            os.environ.get("GIT", "https://github.com/MusabMahmoodh/neojac-postgres"),
+            needed("REV"),
+        );
+    }
+    version = run([w.neojac, "--version"]).out.strip();
+    server = run([os.path.join(w.pgbin, "postgres"), "--version"]).out.strip();
+    print(f"{checks.ran} checks, {checks.failed} failed; {server}; {version}");
+    sys.exit(0 if checks.failed == 0 else 1);
+}

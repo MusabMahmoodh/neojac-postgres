@@ -1,4 +1,5 @@
 import secrets;
+import struct;
 import time;
 import from common.contract { DataError, Host, Secret }
 import from store.contract { Changed, Row, Store, StoreConflict, Writing }
@@ -11,13 +12,10 @@ glob LAYOUT: int = 1,
      BATCH_ROWS: int = 1000,
      BATCH_BYTES: int = 262144,
      BATCH_IDS: int = 5000,
+     BATCH_SECONDS: float = 1.0,
      COLUMNS: str = "id, kind, type, data, src, dst, ord, version";
 
-obj StoreError(Exception) {
-    has said: str;
-
-    def __str__ -> str;
-}
+obj StoreError(DataError) {}
 
 obj Step {
     has statement: Statement,
@@ -91,12 +89,13 @@ obj PgStore(Store) {
 
     def connected(until: float) -> Connection;
     def limits(lock: float, statement: float, transaction: float) -> Statement;
-    def begun(until: float) -> Connection;
+    def begun(until: float, transaction: float) -> Connection;
     def undo(c: Connection);
 
     def ask(sql: str, params: list[Param] = []) -> list[list[str]];
     def one_moment(groups: list[list[Statement]]) -> list[Result];
-    def read(work: Callable[[float], list[Result]]) -> list[Result];
+    def many(sql: str, params: list[Param] = []) -> list[list[str]];
+    def read(limit: float, work: Callable[[float], list[Result]]) -> list[Result];
 
     def planned(w: Writing, token: str) -> list[Step];
     def inserting(b: Batch, fresh: int) -> Step;
@@ -109,6 +108,8 @@ obj PgStore(Store) {
     def unknown(token: str) -> StoreError;
 }
 
+def failed_with(said: str) -> StoreError;
+def number(s: str) -> int;
 def row_of(r: list[str]) -> Row;
 def first_error(got: list[Result]) -> SqlError | None;
 def flights(steps: list[Step]) -> list[list[Step]];

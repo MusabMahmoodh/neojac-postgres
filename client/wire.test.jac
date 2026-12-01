@@ -29,13 +29,21 @@ test "a message cut short is not read, and a size that can't be is refused" {
     inc = Incoming();
     inc.add(message(b"D", b"abcdef")[:-1]);
     assert inc.take() is None and inc.wanted() == 1;
+    for (head, login) in [(b"R\x00\x01\x00\x01", True), (b"E\x00\x10\x00\x01", False)] {
+        most = Incoming(login=login);
+        most.add(head);
+        assert lost(lambda { most.take() }), repr(head);
+    }
+    row_of_2mb = Incoming(login=False);
+    row_of_2mb.add(b"D\x00\x20\x00\x00");
+    assert row_of_2mb.wanted() == 2097148;
     for head in [
         b"D\x00\x00\x00\x03",
         b"D\x7f\xff\xff\xff",
         b"D\xff\xff\xff\xff",
         b"\xff\x00\x00\x00\x04",
     ] {
-        bad = Incoming();
+        bad = Incoming(login=False);
         bad.add(head);
         assert lost(lambda { bad.take() }), repr(head);
     }
@@ -83,6 +91,11 @@ test "a zero byte is refused before anything is sent" {
         assert refused;
     }
     assert text("\\u0000").value == b"\\u0000";
+}
+
+test "what a server says is shown on one line, and cut" {
+    assert readable("a\nb\x1b[2J\u2028\u0085caf\u00e9") == "a?b?[2J??caf\u00e9";
+    assert len(readable("x" * 5000)) == 200;
 }
 
 test "lists are sent as Postgres's binary arrays" {

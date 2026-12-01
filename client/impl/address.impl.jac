@@ -24,8 +24,8 @@ impl plain(part: str, what: str) -> str {
     } except UnicodeDecodeError {
         raise Refused(why=f"the address's {what} is not UTF-8");
     }
-    if "\x00" in out {
-        raise Refused(why=f"the address's {what} has a zero byte");
+    if not out.isprintable() {
+        raise Refused(why=f"the address's {what} has a character that can't be printed");
     }
     return out;
 }

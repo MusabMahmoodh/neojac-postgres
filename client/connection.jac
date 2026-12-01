@@ -3,6 +3,7 @@ import secrets;
 import socket;
 import ssl;
 import struct;
+import sys;
 import threading;
 import time;
 
@@ -18,16 +19,17 @@ obj Connection {
     has address: Address,
         ca_file: str = "",
         silence: float = 8.0,
+        patience: float postinit,
         sock: any postinit,
         incoming: Incoming postinit,
-        settings: dict[str, str] postinit,
+        encoding: str postinit,
         state: str postinit,
         commit_sent: bool postinit;
 
     def postinit;
     def open(until: float);
     def close;
-    def run(statements: list[Statement], until: float) -> list[Result];
+    def run(statements: list[Statement], until: float, patience: float = 0.0) -> list[Result];
     def commit(until: float);
 
     def reach(until: float);
@@ -37,6 +39,8 @@ obj Connection {
     def send(data: bytes, until: float);
     def next(until: float) -> tuple[str, bytes];
     def replies(until: float) -> Result;
+    def noted(kind: str, body: bytes) -> bool;
+    def caught_up;
 }
 
 def look_up(host: str, port: int, until: float) -> list[any];

@@ -1,8 +1,19 @@
-impl StoreError.__str__ -> str {
-    return self.said;
+impl failed_with(said: str) -> StoreError {
+    return StoreError(path="", problem=said);
+}
+
+impl number(s: str) -> int {
+    try {
+        return int(s);
+    } except ValueError {
+        raise failed_with("the server sent something else where a number must be");
+    }
 }
 
 impl row_of(r: list[str]) -> Row {
+    if len(r) != 8 {
+        raise failed_with("the server sent a row of the wrong size");
+    }
     return Row(
         id=r[0],
         kind=r[1],
@@ -10,8 +21,8 @@ impl row_of(r: list[str]) -> Row {
         data=r[3],
         src=r[4],
         dst=r[5],
-        ord=int(r[6]),
-        version=int(r[7]),
+        ord=number(r[6]),
+        version=number(r[7]),
     );
 }
 
@@ -155,7 +166,7 @@ impl PgStore.lay_out {
     about = self.ask(
         "select current_setting('server_version_num'), current_setting('server_encoding')"
     )[0];
-    if int(about[0]) < OLDEST {
+    if number(about[0]) < OLDEST {
         raise DataError(path="", problem="is on a Postgres older than 17, which pgstore needs");
     }
     if about[1] != "UTF8" {
@@ -184,7 +195,7 @@ impl PgStore.lay_out {
                 raise e;
             }
             if c.state != "T" {
-                raise StoreError(said="the server did not begin a transaction");
+                raise failed_with("the server did not begin a transaction");
             }
             locked = c.run(
                 [
@@ -221,14 +232,14 @@ impl PgStore.lay_out {
     if len(kept) != 1 {
         raise DataError(path="", problem="has no layout: its meta table is empty");
     }
-    if int(kept[0][0]) > LAYOUT {
+    if number(kept[0][0]) > LAYOUT {
         raise DataError(
             path="",
             problem=f"is laid out as a newer pgstore writes it ({kept[0][0]}, and this one knows "
                 f"{LAYOUT}): use that pgstore",
         );
     }
-    if int(kept[0][0]) < LAYOUT {
+    if number(kept[0][0]) < LAYOUT {
         raise DataError(path="", problem=f"has the layout {kept[0][0]}, which no pgstore wrote");
     }
 }
@@ -236,7 +247,7 @@ impl PgStore.lay_out {
 impl PgStore.connected(until: float) -> Connection {
     c = self.conn;
     if c is None {
-        raise StoreError(said="the store is not open");
+        raise failed_with("the store is not open");
     }
     if c.state != "I" {
         c.open(min(until, time.monotonic() + self.connect_seconds));
@@ -254,20 +265,20 @@ impl PgStore.limits(lock: float, statement: float, transaction: float) -> Statem
     );
 }
 
-impl PgStore.begun(until: float) -> Connection {
+impl PgStore.begun(until: float, transaction: float) -> Connection {
     c = self.connected(until);
     got = c.run(
         [
             Statement(sql="begin isolation level read committed"),
-            self.limits(self.lock_seconds, self.statement_seconds, self.transaction_seconds),
+            self.limits(self.lock_seconds, self.statement_seconds, transaction),
         ],
         until,
     );
     e = first_error(got);
     if e is not None or c.state != "T" {
         self.undo(c);
-        raise StoreError(
-            said=f"a transaction could not begin: {e}"
+        raise failed_with(
+            f"a transaction could not begin: {e}"
                 if e is not None
                 else "a transaction could not begin",
         );
@@ -286,9 +297,9 @@ impl PgStore.undo(c: Connection) {
     }
 }
 
-impl PgStore.read(work: Callable[[float], list[Result]]) -> list[Result] {
+impl PgStore.read(limit: float, work: Callable[[float], list[Result]]) -> list[Result] {
     self.settled();
-    until = time.monotonic() + self.read_seconds;
+    until = time.monotonic() + limit;
     tries = 0;
     forever {
         tries += 1;
@@ -296,46 +307,49 @@ impl PgStore.read(work: Callable[[float], list[Result]]) -> list[Result] {
             return work(until);
         } except Lost as e {
             if tries == 2 or time.monotonic() >= until {
-                raise StoreError(said=f"the graph could not be read: {e}");
+                raise failed_with(f"the graph could not be read: {e}");
             }
         } except Refused as no {
-            raise StoreError(said=f"the graph could not be read: {no}");
+            raise failed_with(f"the graph could not be read: {no}");
         }
     }
 }
 
 impl PgStore.ask(sql: str, params: list[Param] = []) -> list[list[str]] {
     got = self.read(
+        self.read_seconds,
         lambda (until: float) -> list[Result] {
             return self.connected(until).run([Statement(sql=sql, params=params)], until);
         },
     );
     e = got[0].error;
     if e is not None {
-        raise StoreError(said=f"the graph could not be read: {e}");
+        raise failed_with(f"the graph could not be read: {e}");
     }
     return got[0].rows;
 }
 
 impl PgStore.one_moment(groups: list[list[Statement]]) -> list[Result] {
+    limit = self.read_seconds + BATCH_SECONDS * float(len(groups) - 1);
     return self.read(
+        limit,
         lambda (until: float) -> list[Result] {
             c = self.connected(until);
             out: list[Result] = [];
             start = [
                 Statement(sql="begin isolation level repeatable read, read only"),
-                self.limits(self.lock_seconds, self.read_seconds, self.read_seconds),
+                self.limits(self.lock_seconds, limit, limit),
             ];
             for (i, group) in enumerate(groups) {
                 sent = (start if i == 0 else []) + group;
                 if i == len(groups) - 1 {
                     sent = sent + [Statement(sql="commit")];
                 }
-                got = c.run(sent, until);
+                got = c.run(sent, until, limit);
                 e = first_error(got);
                 if e is not None or (i == 0 and got[0].tag != "BEGIN") {
                     self.undo(c);
-                    raise StoreError(said=f"the graph could not be read: {e}");
+                    raise failed_with(f"the graph could not be read: {e}");
                 }
                 out += got[len(sent) - len(group) - (1 if i == len(groups) - 1 else 0):][:len(
                     group
@@ -343,16 +357,20 @@ impl PgStore.one_moment(groups: list[list[Statement]]) -> list[Result] {
             }
             if c.state != "I" {
                 self.undo(c);
-                raise StoreError(said="the graph could not be read: its transaction did not end");
+                raise failed_with("the graph could not be read: its transaction did not end");
             }
             return out;
         },
     );
 }
 
+impl PgStore.many(sql: str, params: list[Param] = []) -> list[list[str]] {
+    return self.one_moment([[Statement(sql=sql, params=params)]])[0].rows;
+}
+
 impl PgStore.types -> dict[str, int] {
     return {
-        r[0]: int(r[1])
+        r[0]: number(r[1])
         for r in self.ask(f"select type, n from {self.at('kinds')} where n > 0")
     };
 }
@@ -363,7 +381,7 @@ impl PgStore.shapes -> dict[str, str] {
 
 impl PgStore.of_type(type_name: str) -> list[Row] {
     sql = f"select {COLUMNS} from {self.at('rows')} where type = $1";
-    return [row_of(r) for r in self.ask(sql, [text(type_name)])];
+    return [row_of(r) for r in self.many(sql, [text(type_name)])];
 }
 
 impl PgStore.rows(ids: list[str]) -> list[Row] {
@@ -373,7 +391,7 @@ impl PgStore.rows(ids: list[str]) -> list[Row] {
     }
     sql = f"select {COLUMNS} from {self.at('rows')} where id = any($1)";
     if len(each) <= BATCH_IDS {
-        return [row_of(r) for r in self.ask(sql, [texts(each)])];
+        return [row_of(r) for r in self.many(sql, [texts(each)])];
     }
     groups = [
         [Statement(sql=sql, params=[texts(each[k:k + BATCH_IDS])])]
@@ -385,15 +403,15 @@ impl PgStore.rows(ids: list[str]) -> list[Row] {
 impl PgStore.edges(id: str) -> list[Row] {
     sql = f"select {COLUMNS} from {self.at('rows')} where kind = 'e' and (src = $1 or dst = $1) "
         "order by ord";
-    return [row_of(r) for r in self.ask(sql, [text(id)])];
+    return [row_of(r) for r in self.many(sql, [text(id)])];
 }
 
 impl PgStore.mark -> int {
     got = self.ask(f"select mark from {self.at('meta')} where id = 1");
     if len(got) != 1 {
-        raise StoreError(said="the store's meta table is empty");
+        raise failed_with("the store's meta table is empty");
     }
-    return int(got[0][0]);
+    return number(got[0][0]);
 }
 
 impl PgStore.since(mark: int) -> Changed | None {
@@ -410,17 +428,19 @@ impl PgStore.since(mark: int) -> Changed | None {
         ],
     ]);
     if len(got[0].rows) != 1 {
-        raise StoreError(said="the store's meta table is empty");
+        raise failed_with("the store's meta table is empty");
     }
-    if mark < int(got[0].rows[0][0]) - KEPT_GONE {
+    if mark < number(got[0].rows[0][0]) - KEPT_GONE {
         return None;
     }
     return Changed(rows=[row_of(r) for r in got[1].rows], gone=[r[0] for r in got[2].rows]);
 }
 
 impl PgStore.every -> Iterator[Row] {
-    for r in self.ask(f"select id, kind, src, dst, version from {self.at('rows')}") {
-        yield Row(id=r[0], kind=r[1], type_name="", data="", src=r[2], dst=r[3], version=int(r[4]));
+    for r in self.many(f"select id, kind, src, dst, version from {self.at('rows')}") {
+        yield Row(
+            id=r[0], kind=r[1], type_name="", data="", src=r[2], dst=r[3], version=number(r[4])
+        );
     }
 }
 
@@ -430,7 +450,7 @@ impl PgStore.root_of(user: str) -> str {
 }
 
 impl PgStore.roots -> list[str] {
-    return [r[0] for r in self.ask(f"select id from {self.at('roots')}")];
+    return [r[0] for r in self.many(f"select id from {self.at('roots')}")];
 }
 
 impl PgStore.shared_root -> str {
@@ -657,8 +677,9 @@ impl PgStore.planned(w: Writing, token: str) -> list[Step] {
 
 impl PgStore.save(steps: list[Step], until: float) -> int {
     parts = flights(steps);
+    more = BATCH_SECONDS * float(len(parts) - 1);
     forever {
-        c = self.begun(until);
+        c = self.begun(until, self.transaction_seconds + more);
         mark = -1;
         busy = False;
         lost: list[tuple[int, str]] = [];
@@ -672,13 +693,13 @@ impl PgStore.save(steps: list[Step], until: float) -> int {
                     break;
                 }
                 if e is not None {
-                    raise StoreError(said=f"nothing was saved: {e}");
+                    raise failed_with(f"nothing was saved: {e}");
                 }
                 if mark < 0 {
                     if len(got[0].rows) != 1 {
-                        raise StoreError(said="nothing was saved: the store's meta table is empty");
+                        raise failed_with("nothing was saved: the store's meta table is empty");
                     }
-                    mark = int(got[0].rows[0][0]);
+                    mark = number(got[0].rows[0][0]);
                 }
                 for (s, r) in zip(part, got) {
                     back = {one[0]: True for one in r.rows} if len(s.wanted) > 0 else {};
@@ -698,21 +719,21 @@ impl PgStore.save(steps: list[Step], until: float) -> int {
                 return mark;
             }
         } except SqlError as no {
-            raise StoreError(said=f"nothing was saved: {no}");
+            raise failed_with(f"nothing was saved: {no}");
         } finally {
             if not done {
                 self.undo(c);
             }
         }
         if time.monotonic() >= until {
-            raise StoreError(said="nothing was saved: other saves held the store for too long");
+            raise failed_with("nothing was saved: other saves held the store for too long");
         }
     }
 }
 
 impl PgStore.find(token: str, until: float) -> int {
     forever {
-        c = self.begun(until);
+        c = self.begun(until, self.transaction_seconds);
         try {
             got = c.run(
                 [
@@ -728,11 +749,11 @@ impl PgStore.find(token: str, until: float) -> int {
             if e is None {
                 e = got[1].error;
                 if e is None and len(got[0].rows) == 1 {
-                    return int(got[1].rows[0][0]) if len(got[1].rows) > 0 else -1;
+                    return number(got[1].rows[0][0]) if len(got[1].rows) > 0 else -1;
                 }
             }
             if e is None or e.code != "55P03" {
-                raise StoreError(said=f"the save could not be looked up: {e}");
+                raise failed_with(f"the save could not be looked up: {e}");
             }
         } finally {
             self.undo(c);
@@ -759,8 +780,8 @@ impl PgStore.look_up(token: str, until: float) -> int {
 impl PgStore.unknown(token: str) -> StoreError {
     self.pending = token;
     self.pending_since = time.monotonic();
-    return StoreError(
-        said="the connection was lost during a save, which may or may not have been kept"
+    return failed_with(
+        "the connection was lost during a save, which may or may not have been kept"
     );
 }
 
@@ -773,11 +794,9 @@ impl PgStore.settled {
             try {
                 kept = self.find(self.pending, time.monotonic() + self.write_seconds);
             } except Lost as e {
-                raise StoreError(said=f"an earlier save is still not known to be kept or not: {e}");
+                raise failed_with(f"an earlier save is still not known to be kept or not: {e}");
             } except Refused as no {
-                raise StoreError(
-                    said=f"an earlier save is still not known to be kept or not: {no}"
-                );
+                raise failed_with(f"an earlier save is still not known to be kept or not: {no}");
             }
             if kept < 0 {
                 self.pending = "";
@@ -787,9 +806,9 @@ impl PgStore.settled {
         }
     }
     if self.stopped {
-        raise StoreError(
-            said="restart this instance: a save that it reported as failed was kept, or may have "
-                "been, so the graph in its memory can't be trusted. The stored graph is whole",
+        raise failed_with(
+            "restart this instance: a save that it reported as failed was kept, or may have been, "
+            "so the graph in its memory can't be trusted. The stored graph is whole",
         );
     }
 }
@@ -797,8 +816,17 @@ impl PgStore.settled {
 impl PgStore.write(w: Writing) -> int {
     self.settled();
     token = secrets.token_hex(16);
-    steps = self.planned(w, token);
-    until = time.monotonic() + self.write_seconds;
+    steps: list[Step] = [];
+    try {
+        steps = self.planned(w, token);
+    } except ValueError as bad {
+        raise failed_with(f"nothing was saved: {bad}");
+    } except struct.error as bad {
+        raise failed_with(f"nothing was saved: {bad}");
+    }
+    until = time.monotonic()
+        + self.write_seconds
+        + 2.0 * BATCH_SECONDS * float(len(flights(steps)) - 1);
     tries = 0;
     forever {
         tries += 1;
@@ -811,7 +839,7 @@ impl PgStore.write(w: Writing) -> int {
             c = self.conn;
             sent = c is not None and c.commit_sent;
         } except Refused as no {
-            raise StoreError(said=f"nothing was saved: {no}");
+            raise failed_with(f"nothing was saved: {no}");
         }
         if sent {
             kept = -1;
@@ -829,7 +857,7 @@ impl PgStore.write(w: Writing) -> int {
             }
         }
         if tries == 2 or time.monotonic() >= until {
-            raise StoreError(said=f"nothing was saved: {why}");
+            raise failed_with(f"nothing was saved: {why}");
         }
     }
 }

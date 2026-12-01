@@ -1,0 +1,31 @@
+import socket;
+import threading;
+import time;
+
+obj Proxy {
+    has port: int,
+        server_port: int,
+        mode: str,
+        dark: float = 0.0,
+        listener: any postinit,
+        turn: threading.Lock postinit,
+        broken_at: float postinit,
+        held: list[any] postinit,
+        log: list[str] postinit;
+
+    def postinit;
+
+    def start;
+
+    def stop;
+
+    def accept;
+
+    def end(s: any);
+
+    def back(server: any, client: any, cut: threading.Event);
+
+    def first_save(data: bytes) -> int;
+
+    def serve(client: any);
+}
