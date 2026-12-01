@@ -8,4 +8,5 @@
   the server too, and a limit on every wait.
 - Saves in one order, kept whole or not at all. A save whose connection is lost is looked up before it is
   tried again.
-- Tests in Jac: the client, the store, and apps that install the plugin from git.
+- Tests in Jac: the client, the store, PgBouncer, outages, races, apps that install the plugin from git,
+  speed, and a check that removing each safeguard makes a test fail.

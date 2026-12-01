@@ -121,7 +121,39 @@ addresses.
 
 ## Speed and memory
 
-SPEED_TABLE
+**Every call asks Postgres at least once, so keep the app close to its database.** Saves and loading many
+nodes take several round trips. Calls take turns in one instance's store, so distance also limits how
+many calls a second one instance can answer.
+
+Each figure is the middle of 3 rounds, with the stores in turn, on one 8-core machine. Postgres 18.6 was
+on the same machine with its data **in memory, so saves to a real disk take longer**. TLS was off. "5 ms
+added" is 5 ms more for each round trip, by a proxy. Rounds differed a lot under load, so small
+differences mean nothing. `bench` and `appbench` show the least and the most too.
+
+| Native space, time in ms | `sqlite` | pgstore | pgstore, 5 ms added |
+|---|---|---|---|
+| See whether others have written (each call's first step) | 0.01 | 0.25 | 6.1 |
+| Save 1 row | 0.07 | 2.6 | 21 |
+| Save 100 rows | 0.8 | 5.0 | 24 |
+| Save 10,000 rows | 74 | 221 | 314 |
+| Load 100 nodes one after another | 8 | 115 | 1,388 |
+| Load one node and its 100 neighbours | 1.0 | 6.0 | 18 |
+
+| Calls a second, each reading 20 nodes that are in memory | `sqlite` | pgstore | pgstore, 5 ms added |
+|---|---|---|---|
+| Native app, 1 client | 939 | 543 | 123 |
+| Native app, 10 clients | 1,233 | 588 | 132 |
+| Native app, 50 clients | 785 | 754 | 162 |
+| cpython app, 1 client | 733 | 506 | 129 |
+| cpython app, 10 clients | 682 | 573 | 134 |
+| cpython app, 50 clients | 638 | 469 | 136 |
+
+**Memory of a native app** grows with how many calls it answers at once, since neojac's server uses more
+threads: in these tests, about 4 MB for each. Calls that wait for Postgres keep more of them busy. With one
+client, both stores used 24 MB. With 50, the most in use was 53 MB with `sqlite` and 222 MB with pgstore, in
+the runs above. In a run of 800 reconnects, memory rose by 4 to 5 MB in the first 100 and then stayed
+the same, with and without TLS. Plan for this when you set an instance's memory limit. The memory of
+cpython apps was not measured in a way to rely on.
 
 ## Run the tests
 
