@@ -1,0 +1,9 @@
+[project]
+name = "pgstore"
+kind = "plugin"
+version = "0.1.0"
+
+[plugin]
+fills = "store"
+interface_ver = 1
+class = "pgstore.store.PgStore"
