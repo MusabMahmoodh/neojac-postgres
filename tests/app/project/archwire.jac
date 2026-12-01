@@ -5,7 +5,5 @@ graph layers {
 graph spaces {
     space web: native { api; }
 
-    app web {
-        run web;
-    }
+    app web { run web; }
 }

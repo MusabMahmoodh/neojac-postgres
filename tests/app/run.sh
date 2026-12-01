@@ -27,7 +27,7 @@ for host in native cpython; do
   echo "== $host: install, install --frozen, check, build"
   cp -r "$HERE/project" "$W/$host"; cd "$W/$host"
   sed "s/space web: native/space web: $host/" "$HERE/project/archwire.jac" > archwire.jac
-  printf '[project]\nname = "apptest"\n\n[packages]\npgstore = { git = "%s", rev = "%s" }\n\n[store]\nplugin = "pgstore"\n\n[store.pgstore]\ntls = "off"\n' \
+  printf '[project]\nname = "apptest"\n\n[packages]\npgstore = { git = "%s", rev = "%s" }\n\n[store]\nplugin = "pgstore"\n\n[store.pgstore]\ntls = "off"\nconnect_seconds = 6\n' \
     "$GIT" "$REV" > jac.toml
   "$NEOJAC" install
   mv eco "$W/eco-first-$host"
@@ -47,7 +47,7 @@ create database app owner app;
 S
 
 begin() { # host, its program, instance, port: starts it, and says its process in STARTED
-  env "JAC_WEB_DATA=$W/data-$1-$3" "JAC_WEB_LISTEN=127.0.0.1:$4" "JAC_STORE_SCHEMA=app_$1" \
+  env "JAC_WEB_DATA=$W/data-$1-$3" "JAC_WEB_LISTEN=127.0.0.1:$4" "JAC_STORE_SCHEMA=app_$1" JAC_STORE_READ_SECONDS=20 \
     DATABASE_URL="postgresql://app:$PW@127.0.0.1:$PORT/app" "$2" >> "$W/$1-$3.log" 2>&1 < /dev/null &
   STARTED=$!
   for _ in $(seq 100); do
