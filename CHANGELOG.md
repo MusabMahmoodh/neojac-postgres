@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - The Postgres client is a library of its own, `pgclient`, beside pgstore, which declares it by its path.
   A Git install of pgstore holds it. It sends `bytea` as it is.
@@ -8,6 +8,8 @@
   in Postgres, so that several instances share them. `pgauth` is built on `pgaccountbook`, a copy of
   neojac's `accountbook` until neojac#149 lets a plugin declare the release's own.
 - `place/`, a place that provides them all with pgstore.
+- Also tested by building a larger app, unchanged, for the place: two instances sharing only Postgres
+  answered as one instance on the standard plugins, across sign-in and restarts.
 
 ## 0.1.0
 

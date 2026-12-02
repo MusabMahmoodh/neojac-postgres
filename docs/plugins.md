@@ -11,7 +11,7 @@ them use one Postgres client, `pgclient`.
 | `pgauth` | `auth` | Accounts, sessions, device codes and mailed links | `accounts` |
 | `pgfiles` | `files` | A file's bytes, in pieces | `local_files` |
 
-**These are not released.** They have been tested as [below](#what-has-been-tested).
+**Released in 0.2.0, new.** They have been tested as [below](#what-has-been-tested).
 
 ## Using them
 
@@ -106,6 +106,7 @@ On Linux x86_64, neojac 0.5.8, Postgres 18.6, in native and cpython spaces. The 
 | `pgauth`: two instances of an app answer as one instance on `accounts`, in 12 steps (register, a name and an address taken, a wrong password, by address, a session on the other instance, sign-out seen on the other); an account kept after every instance restarts | all |
 | `pgfiles`: the same 29 answers as `local_files` (empty, 1 byte, a piece, a piece and a byte, an append repeated after a lost reply, a wrong offset, reads at the edges, errors, drop, every, three pieces and five bytes); a file begun in one process, written by a second, read by a third | all |
 | The place: two instances of one app answer as one instance on the standard plugins, call by call (an account, notes written on both, a file read on the other, a limit counted across both, a scheduled function once a turn); everything kept after every instance restarts | all |
+| A larger app, its source unchanged, built for the place: two instances sharing only Postgres answer as one instance on the standard plugins, status and body, signed out, signed in on either instance, and after every instance restarts | all |
 | Each safeguard taken out in turn: the window of a limit, refusing a use that can't be counted, a turn's period, a turn still running, renewing a turn, an address taken, appending only at the end, pieces read in order, reading only a whole file | 9 of 9 caught |
 
 ## Speed and memory
