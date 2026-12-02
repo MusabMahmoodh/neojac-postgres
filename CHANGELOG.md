@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 - `pgstore`, a `store` plugin that keeps an app's graph in Postgres 17 or newer, so that several
   instances can share it.
@@ -8,5 +8,9 @@
   the server too, and a limit on every wait.
 - Saves in one order, kept whole or not at all. A save whose connection is lost is looked up before it is
   tried again.
+- Channel binding (SCRAM-SHA-256-PLUS), so Neon's default addresses work.
+- A store that is behind its reader, after a restore or a failover, makes it read everything again.
+- `on_unknown_kept = "exit"` ends an instance that must start again, and `reconnect_after_idle_seconds`
+  opens an idle connection again before it is used.
 - Tests in Jac: the client, the store, PgBouncer, outages, races, apps that install the plugin from git,
   speed, and a check that removing each safeguard makes a test fail.

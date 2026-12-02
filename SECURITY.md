@@ -16,7 +16,7 @@ problem. Never send a real password, address or data.
 
 ## Which versions get fixes
 
-There is no release yet. Fixes go to `main`.
+Fixes go to `main`, and to a new release. Use the newest release.
 
 ## What pgstore relies on
 

@@ -3,7 +3,7 @@
 `pgstore` is a `store` plugin for [neojac](https://github.com/jaseci-labs/neojac). It keeps an app's
 graph in Postgres, so that several instances of the app can share it. The app's modules do not change.
 
-**Status: new.** There is no release yet, so install a commit. It has been tested as
+**Status: new.** Install a release by its tag. It has been tested as
 [below](#what-has-been-tested), and has not run in production for long. Try it on a staging copy first,
 with backups you have restored once. [Running an app on pgstore](docs/operations.md) is for whoever runs
 it.
@@ -14,11 +14,11 @@ This is a community plugin. It is not part of neojac and is not an official neoj
 
 It needs Postgres 17 or newer, with a UTF-8 database. It has been tested with neojac 0.5.8. Others may
 work, but have not been tested with this version of pgstore.
-In the app's `jac.toml`, with the full hash of a commit of this repository as the `rev`:
+In the app's `jac.toml`:
 
 ```toml
 [packages]
-pgstore = { git = "https://github.com/MusabMahmoodh/neojac-postgres", rev = "<commit>" }
+pgstore = { git = "https://github.com/MusabMahmoodh/neojac-postgres", rev = "v0.1.0" }
 
 [store]
 plugin = "pgstore"
@@ -74,7 +74,8 @@ the user's name unless you give them. Write special characters in the password a
   needs `tls = "off"`.
 - **`channel_binding`** may be `prefer` (the default), `require` or `disable`. With TLS, and a server
   that offers it, the login is bound to the server's certificate (SCRAM-SHA-256-PLUS), so a server in
-  the middle with a certificate of its own is refused. Addresses as Neon gives them work.
+  the middle with a certificate of its own is refused. Addresses in the form Neon gives them
+  (`?sslmode=require&channel_binding=require`) are accepted; Neon itself has not been tested.
 - **Any other parameter is refused.**
 - **Only SCRAM-SHA-256 logins work,** with a password of printable ASCII characters. IAM logins and
   client certificates are not supported (see the [roadmap](ROADMAP.md)).
@@ -109,23 +110,24 @@ It does not cover a failover to a server that had not received a save.
 ## What has been tested
 
 On Linux x86_64, with neojac 0.5.8, in native and cpython spaces. The tests make their own servers,
-certificates and passwords.
+certificates and passwords, and are in `tests/`.
 
 | What | Postgres |
 |---|---|
-| TLS, logins, time limits, misbehaving servers, replies out of step, connections cut at COMMIT | 17.12, 18.6, 19.0 |
+| TLS, logins, channel binding, a server in the middle, time limits, misbehaving servers, replies out of step, connections cut at COMMIT | 17.12, 18.6, 19.0 |
 | The same calls as neojac's `sqlite` plugin gets, with the same replies | 17.12, 18.6, 19.0 |
 | Saves cut at each step, a lock left behind, saves left unknown | 17.12, 18.6, 19.0, and PgBouncer 1.25.1 |
-| 2, 4 and 8 writers on separate rows and on one row, reads of one moment, 20 starts at once, a frozen connection | 17.12, 18.6, 19.0, and PgBouncer 1.25.1 |
+| 2, 4 and 8 writers on separate rows and on one row, reads of one moment, 20 starts at once, a frozen connection, a store behind its reader | 17.12, 18.6, 19.0, and PgBouncer 1.25.1 |
 | A restart, a hang, ended connections, a read-only server and no free connections while saving; a role with only the rows' rights; 100,000 rows in one save | 17.12, 18.6, 19.0, not through PgBouncer |
-| Apps that install it from git: two instances that write at once, restarts, the same replies as with `sqlite`, and an unknown save | 18.6 |
+| 8 writers for 10 minutes (50,474 saves, each seen by two readers), Postgres killed with `kill -9`, the network cut for 30 s, idle connections dropped by a NAT, a table locked, a long reader, a password rotated, a full disk, a failover to a synchronous standby, 1,100,001 rows and a node with 100,000 edges | 18.6, not through PgBouncer |
+| Apps that install it from git: two instances that write at once, restarts, the same replies as with `sqlite`, an unknown save, a backup restored under a running instance, one root per user, 256 calls at once | 18.6 |
 
 PgBouncer was in transaction mode with 2 server connections. Each safeguard is also taken out in turn,
-to see that the test named for it fails.
+to see that the test named for it fails: 23 of 23 were caught.
 
-**Not tested:** a failover to another server, days of steady use, more than 100,000 rows, other
-poolers, other systems, real providers, signing in across machines, and a host name with several
-addresses.
+**Not tested:** real providers (RDS, Aurora, Supabase, Neon, Cloud SQL), Kubernetes, days of steady use,
+a major-version upgrade, more than 1,100,001 rows, other poolers, other systems, signing in across
+machines, and a host name with several addresses. The [roadmap](ROADMAP.md) says when each is planned.
 
 ## Speed and memory
 
@@ -146,6 +148,15 @@ differences mean nothing. `bench` and `appbench` show the least and the most too
 | Save 10,000 rows | 74 | 221 | 314 |
 | Load 100 nodes one after another | 8 | 115 | 1,388 |
 | Load one node and its 100 neighbours | 1.0 | 6.0 | 18 |
+
+| Saves a second, 8 instances, TLS, Postgres on a disk (not in memory) | pgstore |
+|---|---|
+| 0.5 ms each round trip | 170 |
+| 2 ms | 168 |
+| 20 ms | 72 |
+
+Saves to one schema take turns, so this is for the whole fleet. Making saves faster is first in the
+[roadmap](ROADMAP.md).
 
 | Calls a second, each reading 20 nodes that are in memory | `sqlite` | pgstore | pgstore, 5 ms added |
 |---|---|---|---|

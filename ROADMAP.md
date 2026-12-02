@@ -5,6 +5,22 @@ has been tested for is in the [README](README.md#what-has-been-tested). This lis
 [issue #1](https://github.com/MusabMahmoodh/neojac-postgres/issues/1), the production readiness
 checklist.
 
+## 0.2: faster saves
+
+Every save to one schema takes one locked row first, so saves take turns across the whole fleet. In 0.1
+a save holds that lock for two round trips: one for its rows and one for its COMMIT.
+
+| Measured in 0.1 (8 instances, TLS, Postgres on a disk) | Saves a second |
+|---|---|
+| 0.5 ms each round trip | 170 |
+| 2 ms | 168 |
+| 20 ms | 72 |
+
+Issue #1 asks for at least 200 at 2 ms. The plan: send a save's rows and its COMMIT in one message, have
+Postgres refuse the whole save when a row is not as it was read, and use the present way only to find
+which rows conflicted. A save then takes one round trip and holds the lock for no round trip at all.
+Every test of saves, cut connections and unknown results runs again on it.
+
 ## 0.2: tested where people run it
 
 These need accounts, a cluster or a machine left running, which the 0.1 tests did not have.
@@ -20,7 +36,8 @@ These need accounts, a cluster or a machine left running, which the 0.1 tests di
 | Transaction-id age under steady writes | The same | Autovacuum freezes the tables long before Postgres warns |
 | A real NAT that drops idle connections | A cloud network | The next call works at once (0.1 tests this with a proxy) |
 | A managed maintenance restart | A managed database | No lost save, and the app recovers by itself |
-| A Postgres major-version upgrade with `pg_upgrade` | The old and new Postgres | The data is whole, and the app works on the new one |
+| A Postgres major-version upgrade with `pg_upgrade` | Time: 0.1 is tested on 17, 18 and 19 one at a time, not across an upgrade | The data is whole, and the app works on the new one |
+| WAL kept by a replication slot that nothing reads | Hours of saves | Disk use is measured, and `max_slot_wal_keep_size` is shown to bound it (0.1 saved for 15 s, too little to show a change) |
 | Several apps in one database | Time | How much one busy app slows the others, measured |
 
 ## Later: features
