@@ -74,7 +74,7 @@ with entry {
         schedule_tests(w, checks, port + 29);
     }
     if "auth" in asked {
-        auth_tests(w, checks, port + 20);
+        auth_tests(w, checks, port + 25);
     }
     if "files" in asked {
         files_tests(w, checks, port + 24);

@@ -160,8 +160,8 @@ impl auth_tests(w: Work, checks: Checks, port: int) {
         for (i, name) in enumerate(["auth_pg_native", "auth_pg_cpython"]) {
             schema = "auth" + str(i);
             env = {"DATABASE_URL": pg.url(), "JAC_AUTH_SCHEMA": schema};
-            a = Server(program=built[name], port=port + 2, env=env);
-            b = Server(program=built[name], port=port + 3, env=env);
+            a = Server(program=built[name], port=port + 1, env=env);
+            b = Server(program=built[name], port=port + 2, env=env);
             a.start(w.at("data_a" + str(i)));
             b.start(w.at("data_b" + str(i)));
             mine = story(a, b);
