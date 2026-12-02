@@ -1,20 +1,54 @@
-# neojac-postgres
+<p align="center">
+  <img src="docs/images/banner.svg" alt="pgstore: a neojac app's graph, in Postgres, shared by every instance" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/MusabMahmoodh/neojac-postgres/releases/tag/v0.1.0"><img alt="release" src="https://img.shields.io/badge/release-v0.1.0-336791"></a>
+  <img alt="Postgres 17, 18, 19" src="https://img.shields.io/badge/Postgres-17%20%7C%2018%20%7C%2019-336791">
+  <img alt="neojac 0.5.8" src="https://img.shields.io/badge/neojac-0.5.8-2bb3a3">
+  <img alt="PgBouncer" src="https://img.shields.io/badge/PgBouncer-transaction%20mode-5a6b7d">
+  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-5a6b7d"></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> &middot;
+  <a href="#how-it-works">How it works</a> &middot;
+  <a href="#what-has-been-tested">Tested</a> &middot;
+  <a href="#speed-and-memory">Speed</a> &middot;
+  <a href="docs/operations.md">Operations guide</a> &middot;
+  <a href="ROADMAP.md">Roadmap</a>
+</p>
 
 `pgstore` is a `store` plugin for [neojac](https://github.com/jaseci-labs/neojac). It keeps an app's
-graph in Postgres, so that several instances of the app can share it. The app's modules do not change.
+graph in Postgres, so that several instances of the app can share it. **The app's modules do not
+change**: you pick it in `jac.toml`, and the same program gives the same replies as with neojac's
+`sqlite` plugin.
 
-**Status: new.** Install a release by its tag. It has been tested as
-[below](#what-has-been-tested), and has not run in production for long. Try it on a staging copy first,
-with backups you have restored once. [Running an app on pgstore](docs/operations.md) is for whoever runs
-it.
+> [!NOTE]
+> **Status: new.** Install a release by its tag. It has been tested as [below](#what-has-been-tested),
+> and has not run in production for long. Try it on a staging copy first, with backups you have
+> restored once. [Running an app on pgstore](docs/operations.md) is for whoever runs it.
+>
+> This is a community plugin. It is not part of neojac and is not an official neojac plugin.
 
-This is a community plugin. It is not part of neojac and is not an official neojac plugin.
+## Why pgstore
 
-## Install it
+| | |
+|---|---|
+| 🧩 **No code changes** | Your modules name `root` and nodes, never a database. Switch stores in `jac.toml` |
+| 🔁 **Many instances, one graph** | Every instance reads and writes the same schema, and readers never miss a save |
+| 🧱 **Whole saves** | A save is kept whole or not at all. A stale write is refused, never silently overwritten |
+| 🔐 **Secure by default** | TLS always checked unless you turn it off, SCRAM-SHA-256 logins, and channel binding against a server in the middle |
+| ⏱️ **A limit on every wait** | Connect, lock, statement, transaction: Postgres itself ends what runs too long, so a stuck save can't hold others |
+| 🩹 **Honest about failures** | A save cut at COMMIT is looked up by its token and never kept twice |
+| 🪶 **Pure Jac** | Its own small Postgres client, written in Jac. No libpq, no Python packages, native and cpython spaces |
+
+## Quick start
 
 It needs Postgres 17 or newer, with a UTF-8 database. It has been tested with neojac 0.5.8. Others may
 work, but have not been tested with this version of pgstore.
-In the app's `jac.toml`:
+
+**1. Add it to the app's `jac.toml`:**
 
 ```toml
 [packages]
@@ -27,7 +61,7 @@ plugin = "pgstore"
 schema = "my_app"
 ```
 
-Then, for an app named `api`:
+**2. Build and run** (for an app named `api`):
 
 ```sh
 neojac install
@@ -43,9 +77,23 @@ database (or to create tables in one that already exists). Give each app a schem
 every instance of one app the same schema. Instances that share a schema must have the same node and
 edge types.
 
+## How it works
+
+<p align="center">
+  <img src="docs/images/how-it-fits.svg" alt="Several app instances, each with pgstore, connect over checked TLS, optionally through PgBouncer, to one Postgres schema" width="100%">
+</p>
+
+Each save takes the schema's counter row first, so all saves have one order, and a reader asks only for
+what changed since the last save it saw. Reads see one moment of the database.
+
+<p align="center">
+  <img src="docs/images/save.svg" alt="A save takes three round trips: begin with limits, the locked counter row with the rows and a token, then commit. A lost connection is resolved by looking up the token." width="100%">
+</p>
+
 ## Settings
 
-Each is a key of `[store.pgstore]`, and `JAC_STORE_<NAME>` overrides it where the app runs.
+<details>
+<summary><b>All settings</b>: each is a key of <code>[store.pgstore]</code>, and <code>JAC_STORE_&lt;NAME&gt;</code> overrides it where the app runs</summary>
 
 | Setting | Default | What it is |
 |---|---|---|
@@ -63,6 +111,8 @@ Each is a key of `[store.pgstore]`, and `JAC_STORE_<NAME>` overrides it where th
 | `read_seconds` | `30` | The limit for a whole read |
 | `reconnect_after_idle_seconds` | `240` | A connection idle this long is opened again before it is used, since some networks drop idle connections without a word |
 | `on_unknown_kept` | `refuse` | What an instance does once a save it reported as failed turns out to have been kept: `refuse` every call until it is restarted, or `exit` with status 75, so that whatever runs it starts it again |
+
+</details>
 
 ## The address
 
@@ -176,6 +226,9 @@ cpython apps was not measured in a way to rely on.
 
 ## Run the tests
 
+<details>
+<summary><b>How to run the Jac test suites</b></summary>
+
 The tests are in Jac, in `tests/`. They need `openssl` 3.5, `git` and a Postgres's programs, and start
 servers of their own on 127.0.0.1, on the 30 ports from `PORT` (55900).
 
@@ -196,6 +249,8 @@ WORK=/tmp/pgstore-1 neojac run pgstoretests -- check client store
 `WORK` must not exist yet. The tests leave it there, and it holds that run's passwords and keys,
 readable by you alone. Delete it when you are done. If a run is stopped halfway, its Postgres may still
 be running: stop it with `pg_ctl -D <its directory in WORK> stop`.
+
+</details>
 
 ## License
 

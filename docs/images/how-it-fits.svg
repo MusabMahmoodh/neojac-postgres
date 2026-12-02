@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520" role="img" aria-label="Several app instances, each with pgstore, connect over checked TLS, optionally through PgBouncer, to one Postgres schema">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah"/></marker></defs>
+  <style>
+    .bg{fill:#fff}.box{fill:#f2f6fa;stroke:#c9d6e3}.app{fill:#fff;stroke:#c9d6e3}.pg{fill:#336791}.pgt{fill:#fff}.plug{fill:#e3f6f3;stroke:#2bb3a3}
+    .t{fill:#0f2a44}.s{fill:#4a6580}.ln{stroke:#336791;stroke-width:2.5;fill:none}.dash{stroke:#8aa2b8;stroke-width:2;stroke-dasharray:6 6;fill:none}.ah{fill:#336791}.tbl{fill:#ffffff;fill-opacity:.14}
+    @media (prefers-color-scheme: dark){.bg{fill:#0d1117}.box{fill:#151d28;stroke:#2b3a4c}.app{fill:#0f1620;stroke:#2b3a4c}.plug{fill:#0f2e2b;stroke:#2bb3a3}.t{fill:#e6edf3}.s{fill:#9fb3c8}.ln{stroke:#7fb2e5}.ah{fill:#7fb2e5}.pg{fill:#2a5a85}}
+    text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+  </style>
+  <rect class="bg" width="1200" height="520" rx="16"/>
+  <text class="t" x="40" y="52" font-size="24" font-weight="700">How it fits</text>
+  <g>
+    <rect class="box" x="40" y="80" width="380" height="400" rx="14"/>
+    <text class="s" x="60" y="112" font-size="16">Instances of one app, anywhere</text>
+    <g transform="translate(60,130)"><rect class="app" width="340" height="100" rx="10"/><text class="t" x="18" y="34" font-size="18" font-weight="600">instance 1</text><text class="s" x="18" y="60" font-size="15">your modules, unchanged</text><rect class="plug" x="212" y="16" width="112" height="34" rx="8"/><text class="t" x="235" y="39" font-size="15" font-weight="600">pgstore</text></g>
+    <g transform="translate(60,245)"><rect class="app" width="340" height="100" rx="10"/><text class="t" x="18" y="34" font-size="18" font-weight="600">instance 2</text><text class="s" x="18" y="60" font-size="15">your modules, unchanged</text><rect class="plug" x="212" y="16" width="112" height="34" rx="8"/><text class="t" x="235" y="39" font-size="15" font-weight="600">pgstore</text></g>
+    <g transform="translate(60,360)"><rect class="app" width="340" height="100" rx="10"/><text class="t" x="18" y="34" font-size="18" font-weight="600">instance N</text><text class="s" x="18" y="60" font-size="15">your modules, unchanged</text><rect class="plug" x="212" y="16" width="112" height="34" rx="8"/><text class="t" x="235" y="39" font-size="15" font-weight="600">pgstore</text></g>
+  </g>
+  <path class="ln" d="M384 163 C470 163 450 280 540 280" marker-end="url(#a)"/>
+  <path class="ln" d="M384 278 C450 278 450 290 540 290" marker-end="url(#a)"/>
+  <path class="ln" d="M384 393 C470 393 450 300 540 300" marker-end="url(#a)"/>
+  <text class="s" x="545" y="206" font-size="14">TLS, checked</text>
+  <text class="s" x="545" y="226" font-size="14">SCRAM-SHA-256(-PLUS)</text>
+  <rect class="box" x="545" y="240" width="190" height="96" rx="12"/>
+  <text class="t" x="566" y="276" font-size="17" font-weight="600">PgBouncer</text>
+  <text class="s" x="566" y="300" font-size="14">transaction mode</text>
+  <text class="s" x="566" y="320" font-size="14">optional</text>
+  <path class="ln" d="M737 288 L812 288" marker-end="url(#a)"/>
+  <g transform="translate(820,92)">
+    <path class="pg" d="M0 34 C0 -10 340 -10 340 34 L340 360 C340 404 0 404 0 360 Z"/>
+    <ellipse cx="170" cy="34" rx="170" ry="30" fill="#ffffff" fill-opacity=".18"/>
+    <text class="pgt" x="34" y="98" font-size="22" font-weight="700">Postgres 17+</text>
+    <text class="pgt" x="34" y="124" font-size="15" opacity=".85">one schema per app</text>
+    <g font-size="15" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">
+      <rect class="tbl" x="34" y="146" width="128" height="34" rx="6"/><text class="pgt" x="48" y="168">rows</text>
+      <rect class="tbl" x="178" y="146" width="128" height="34" rx="6"/><text class="pgt" x="192" y="168">gone</text>
+      <rect class="tbl" x="34" y="190" width="128" height="34" rx="6"/><text class="pgt" x="48" y="212">roots</text>
+      <rect class="tbl" x="178" y="190" width="128" height="34" rx="6"/><text class="pgt" x="192" y="212">shared</text>
+      <rect class="tbl" x="34" y="234" width="128" height="34" rx="6"/><text class="pgt" x="48" y="256">kinds</text>
+      <rect class="tbl" x="178" y="234" width="128" height="34" rx="6"/><text class="pgt" x="192" y="256">shapes</text>
+      <rect class="tbl" x="34" y="278" width="128" height="34" rx="6"/><text class="pgt" x="48" y="300">meta</text>
+      <rect class="tbl" x="178" y="278" width="128" height="34" rx="6"/><text class="pgt" x="192" y="300">writes</text>
+    </g>
+    <text class="pgt" x="34" y="344" font-size="14" opacity=".85">made on first start</text>
+  </g>
+</svg>

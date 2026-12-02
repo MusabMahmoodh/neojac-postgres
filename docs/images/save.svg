@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470" role="img" aria-label="A save takes three round trips: begin with limits, the locked counter row with the rows and a token, then commit. A lost connection is resolved by looking up the token.">
+  <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah"/></marker></defs>
+  <style>
+    .bg{fill:#fff}.t{fill:#0f2a44}.s{fill:#4a6580}.life{stroke:#c9d6e3;stroke-width:2;stroke-dasharray:4 6}.ln{stroke:#336791;stroke-width:2.5;fill:none}.back{stroke:#2bb3a3;stroke-width:2.5;fill:none}.ah{fill:#336791}
+    .head{fill:#336791}.headt{fill:#fff}.note{fill:#fff8e6;stroke:#e8c46a}.code{fill:#0f2a44}
+    @media (prefers-color-scheme: dark){.bg{fill:#0d1117}.t{fill:#e6edf3}.s{fill:#9fb3c8}.life{stroke:#2b3a4c}.ln{stroke:#7fb2e5}.ah{fill:#7fb2e5}.head{fill:#2a5a85}.note{fill:#2a2412;stroke:#8a7230}.code{fill:#e6edf3}}
+    text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  </style>
+  <rect class="bg" width="1200" height="470" rx="16"/>
+  <text class="t" x="40" y="52" font-size="24" font-weight="700">One save, kept whole or not at all</text>
+  <rect class="head" x="60" y="80" width="200" height="46" rx="10"/><text class="headt" x="102" y="110" font-size="18" font-weight="600">app instance</text>
+  <rect class="head" x="560" y="80" width="200" height="46" rx="10"/><text class="headt" x="620" y="110" font-size="18" font-weight="600">Postgres</text>
+  <line class="life" x1="160" y1="126" x2="160" y2="440"/><line class="life" x1="660" y1="126" x2="660" y2="440"/>
+  <path class="ln" d="M164 170 L654 170" marker-end="url(#b)"/>
+  <text class="t" x="190" y="160" font-size="16" font-weight="600">1</text><text class="code mono" x="210" y="160" font-size="14">begin; set the time limits</text>
+  <path class="ln" d="M164 250 L654 250" marker-end="url(#b)"/>
+  <text class="t" x="190" y="214" font-size="16" font-weight="600">2</text><text class="code mono" x="210" y="214" font-size="14">update meta set mark = mark + 1 ... returning mark</text>
+  <text class="code mono" x="210" y="240" font-size="14">the rows, checked against what was read; a token</text>
+  <path class="back" d="M656 278 L166 278" marker-end="url(#b)"/><text class="s" x="300" y="298" font-size="14">a conflict comes back as StoreConflict: neojac runs the call again</text>
+  <path class="ln" d="M164 350 L654 350" marker-end="url(#b)"/>
+  <text class="t" x="190" y="340" font-size="16" font-weight="600">3</text><text class="code mono" x="210" y="340" font-size="14">commit</text>
+  <text class="s" x="190" y="390" font-size="14">The counter row puts every save of the schema in one order,</text>
+  <text class="s" x="190" y="410" font-size="14">so readers never miss one.</text>
+  <rect class="note" x="800" y="150" width="360" height="236" rx="12"/>
+  <text class="t" x="822" y="184" font-size="17" font-weight="700">Connection lost at commit?</text>
+  <text class="s" x="822" y="214" font-size="15">Look the token up in writes.</text>
+  <text class="s" x="822" y="240" font-size="15">Not there: try once more.</text>
+  <text class="s" x="822" y="266" font-size="15">Still unknown: the call fails, saying</text>
+  <text class="s" x="822" y="288" font-size="15">it "may or may not have been kept".</text>
+  <text class="s" x="822" y="318" font-size="15">Later found kept: the instance refuses</text>
+  <text class="s" x="822" y="340" font-size="15">calls, or exits with status 75.</text>
+  <text class="s" x="822" y="366" font-size="15">Never kept twice.</text>
+</svg>
