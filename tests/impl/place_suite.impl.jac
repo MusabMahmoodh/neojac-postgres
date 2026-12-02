@@ -51,6 +51,27 @@ impl place_story(a: Server, b: Server) -> list[str] {
     return [re.sub("[0-9a-f]{64}", "<id>", line) for line in out];
 }
 
+impl timed(s: Server, token: str, count: int) -> str {
+    took: list[float] = [];
+    for _ in range(count) {
+        began = time.perf_counter();
+        call(s, "my_notes", {}, token);
+        took.append((time.perf_counter() - began) * 1000.0);
+    }
+    took.sort();
+    rss = "?";
+    try {
+        with open(f"/proc/{s.proc.pid}/status") as f {
+            for line in f.read().split("\n") {
+                if line.startswith("VmRSS:") {
+                    rss = str(int(line.split()[1]) // 1024) + " MB";
+                }
+            }
+        }
+    } except OSError {}
+    return f"p50 {took[count // 2]:.2f} ms, p99 {took[(count * 99) // 100]:.2f} ms, RSS {rss}";
+}
+
 impl place_tests(w: Work, checks: Checks, port: int) {
     standard = place_build(w, "place_std", "");
     placed = place_build(w, "place_pg", os.path.join(w.repo, "place"));
@@ -67,6 +88,13 @@ impl place_tests(w: Work, checks: Checks, port: int) {
         mine = place_story(one, one);
         time.sleep(max(0.0, 17.0 - (time.time() - began)));
         alone = data_of(call(one, "ticks", {}));
+        signed: any = data_of(
+            one.ask("POST", "/__jac/auth/login", {"username": "alice", "password": "correct horse"})
+        );
+        print(
+            "speed: standard plugins, one instance, my_notes x300: "
+                + timed(one, str(signed.get("token", "")) if isinstance(signed, dict) else "", 300),
+        );
         one.stop();
         a = Server(program=placed, port=port + 2, env=off);
         b = Server(program=placed, port=port + 3, env=off);
@@ -92,6 +120,13 @@ impl place_tests(w: Work, checks: Checks, port: int) {
         );
         time.sleep(max(0.0, 17.0 - (time.time() - began)));
         shared = data_of(call(a, "ticks", {}));
+        signed2: any = data_of(
+            a.ask("POST", "/__jac/auth/login", {"username": "alice", "password": "correct horse"})
+        );
+        print(
+            "speed: the place, Postgres on this machine, TLS off, my_notes x300: "
+                + timed(a, str(signed2.get("token", "")) if isinstance(signed2, dict) else "", 300),
+        );
         checks.note(
             isinstance(alone, int)
                 and isinstance(shared, int)

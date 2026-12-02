@@ -108,5 +108,19 @@ On Linux x86_64, neojac 0.5.8, Postgres 18.6, in native and cpython spaces. The 
 | The place: two instances of one app answer as one instance on the standard plugins, call by call (an account, notes written on both, a file read on the other, a limit counted across both, a scheduled function once a turn); everything kept after every instance restarts | all |
 | Each safeguard taken out in turn: the window of a limit, refusing a use that can't be counted, a turn's period, a turn still running, renewing a turn, an address taken, appending only at the end, pieces read in order, reading only a whole file | 9 of 9 caught |
 
+## Speed and memory
+
+One run, on one 8-core machine with Postgres 18.6 on it (data in memory, TLS off), neojac 0.5.8, a native
+app: a signed-in call that reads the caller's nodes, 300 times one after another.
+
+| | p50 | p99 | Memory of the server |
+|---|---|---|---|
+| One instance on neojac's standard plugins | 2.0 ms | 12.2 ms | 28 MB |
+| One of two instances on the place | 3.7 ms | 21.8 ms | 30 MB |
+
+Each call asks Postgres for the session and for what others changed, so a database farther away adds its
+distance to every call. pgstore's [README](../README.md#speed-and-memory) has the store's own figures.
+Not measured: many callers at once, cpython, files and limits under load.
+
 **Not tested:** PgBouncer for these four, GitHub and Google sign-in across instances, mailed links across
 instances, files over a few MB, speed under load, days of use.

@@ -40,6 +40,17 @@ These need accounts, a cluster or a machine left running, which the 0.1 tests di
 | WAL kept by a replication slot that nothing reads | Hours of saves | Disk use is measured, and `max_slot_wal_keep_size` is shown to bound it (0.1 saved for 15 s, too little to show a change) |
 | Several apps in one database | Time | How much one busy app slows the others, measured |
 
+## The other plugins: before their first release
+
+| Item | Why |
+|---|---|
+| PgBouncer for `pglimits`, `pgschedule`, `pgauth` and `pgfiles` | Tested with direct connections only. Each statement stands alone, so it should hold |
+| Replace `pgaccountbook` with neojac's own `accountbook` | Waits on [neojac#149](https://github.com/jaseci-labs/neojac/issues/149) |
+| GitHub and Google sign-in, and mailed links, across instances | Not tested yet |
+| `pgfiles` reads in binary | Reads come back as hex today, twice the bytes |
+| Large files in object storage | `pgfiles` suits small and middling files; an `s3files` for S3 and S3-like stores is parked with the AWS work |
+| Jobs that any instance can follow without Kubernetes | The place uses neojac's `process_jobs`; on Kubernetes, neojac-kubernetes's `kubejobs` does it |
+
 ## Later: features
 
 | Item | Why | Plan |
