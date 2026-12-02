@@ -269,7 +269,12 @@ impl safeguards -> list[Break] {
                     path=CONNECTION,
                     old="    if plus and bound is not None and self.address.binding != \"disable\" "
                         "{",
-                    new="    if plus and bound is None and self.address.binding != \"disable\" {",
+                    new="    if False {",
+                ),
+                Edit(
+                    path=CONNECTION,
+                    old="    scram.header = \"y,,\"",
+                    new="    scram.header = \"n,,\"",
                 ),
             ],
         ),

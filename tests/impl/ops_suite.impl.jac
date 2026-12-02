@@ -302,7 +302,8 @@ impl disk_full(s: StoreSuite, program: str) {
         live(s, program, "disk_full", act, 9.0);
         s.pg.sql(
             "app",
-            f"drop schema if exists live_disk_full_{name_of(program)} cascade; drop schema if exists {schema} cascade",
+            f"drop schema if exists live_disk_full_{name_of(program)} cascade; drop schema if "
+            f"exists {schema} cascade",
         );
     } finally {
         s.pg.sql("postgres", "alter role app reset default_tablespace");

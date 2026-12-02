@@ -483,7 +483,12 @@ impl ends_itself(w: Work, checks: Checks, pg: Postgres, host: str, program: str)
         lost = one.call("add", {"name": "lost"});
         time.sleep(6.0);
         one.call("names");
-        code: any = one.process.wait(10) if one.process is not None else None;
+        code: any = None;
+        try {
+            code = one.process.wait(10) if one.process is not None else None;
+        } except subprocess.TimeoutExpired {
+            one.stop();
+        }
         why = "ending the program so that it starts again" in one.said();
         one.process = None;
         again = one.start();
