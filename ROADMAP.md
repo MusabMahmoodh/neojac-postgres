@@ -48,7 +48,7 @@ for neojac's maintainers.
 
 | Item | What we measured |
 |---|---|
-| No unique keys | Two instances asked at once to add one key both added it in 96 to 98 runs of 100, although each looked first |
+| No unique keys ([neojac#133](https://github.com/jaseci-labs/neojac/issues/133), [#134](https://github.com/jaseci-labs/neojac/issues/134)) | Two instances asked at once to add one key both added it in 96 to 98 runs of 100, although each looked first. A lock in the app does not help across instances |
 | A value that every call changes | A counter raised by every call: 15 to 64% of calls answered 409, with 2 to 8 instances. No count was lost, but a call that ran again could count twice |
 | Work done twice after a conflict | A call that runs again can repeat part of its work, also on `sqlite` shared by two instances. The [operations guide](docs/operations.md#make-calls-safe-to-repeat) says how to make calls safe to repeat |
 | A save whose result was unknown and was kept | neojac would show new nodes twice, so the instance refuses calls or ends, as `on_unknown_kept` says, until it is started again |
