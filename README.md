@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/MusabMahmoodh/neojac-postgres/releases/tag/v0.1.0"><img alt="release" src="https://img.shields.io/badge/release-v0.1.0-336791"></a>
+  <a href="https://github.com/MusabMahmoodh/neojac-postgres/releases/tag/v0.2.0"><img alt="release" src="https://img.shields.io/badge/release-v0.2.0-336791"></a>
   <img alt="Postgres 17, 18, 19" src="https://img.shields.io/badge/Postgres-17%20%7C%2018%20%7C%2019-336791">
   <img alt="neojac 0.5.8" src="https://img.shields.io/badge/neojac-0.5.8-2bb3a3">
   <img alt="PgBouncer" src="https://img.shields.io/badge/PgBouncer-transaction%20mode-5a6b7d">
@@ -52,7 +52,7 @@ work, but have not been tested with this version of pgstore.
 
 ```toml
 [packages]
-pgstore = { git = "https://github.com/MusabMahmoodh/neojac-postgres", rev = "v0.1.0" }
+pgstore = { git = "https://github.com/MusabMahmoodh/neojac-postgres", rev = "v0.2.0" }
 
 [store]
 plugin = "pgstore"
@@ -153,7 +153,7 @@ each message means.
 
 pgstore shares the graph only. Accounts, rate limits, files and scheduled functions each have a plugin
 of their own in neojac, and the ones neojac ships keep their data on one machine or in one process. This
-repository has shared ones for those too, not released yet: `pgauth`, `pglimits`, `pgschedule` and
+repository has shared ones for those too, released in 0.2.0: `pgauth`, `pglimits`, `pgschedule` and
 `pgfiles`, and a place, `place/`, that provides them all with pgstore. [The other plugins, and a
 place](docs/plugins.md) says what each does and what has been tested.
 
