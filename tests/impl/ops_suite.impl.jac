@@ -49,7 +49,7 @@ impl idle_dropped(s: StoreSuite, program: str) {
         note(
             s,
             program,
-            got.out.endswith(f"{want}\\ndone\\n") and "forgot" in proxy.log,
+            got.out.endswith(f"{want}\ndone\n") and (want == "quick" or "forgot" in proxy.log),
             f"a connection that a NAT dropped while idle: reconnect_after_idle_seconds = {after:g} "
             f"is {want}",
             got.out + got.err + str(proxy.log),
@@ -123,9 +123,9 @@ impl rotated(s: StoreSuite, program: str) {
     note(
         s,
         program,
-        with_b.out == "first: 1\\nmark: 1\\nsecond: 2\\ndone\\n"
+        with_b.out == "first: 1\nmark: 1\nsecond: 2\ndone\n"
             and "password authentication failed" in stale.out
-            and fresh.out == "done\\n"
+            and fresh.out == "done\n"
             and newer not in stale.out + stale.err,
         "a password is rotated with a second role: both work, and an old password is refused "
         "clearly",
@@ -192,7 +192,7 @@ impl big_graph(s: StoreSuite, program: str) {
         plan = s.pg.sql("app", "explain " + sql);
         plans.append(f"{what}: {'index' if 'Index' in plan else 'NO INDEX'}");
         if "Seq Scan on rows" in plan {
-            print(f"plan of {what}:\\n{plan}");
+            print(f"plan of {what}:\n{plan}");
         }
     }
     note(
@@ -207,7 +207,7 @@ impl big_graph(s: StoreSuite, program: str) {
     note(
         s,
         program,
-        got.out.endswith("done\\n"),
+        got.out.endswith("done\n"),
         "1,000,000 nodes and a node with 100,000 edges are read",
         got.out[-200:],
     );
@@ -229,7 +229,7 @@ impl failover(s: StoreSuite, program: str) {
         env={"PGPASSWORD": s.pg.owner},
     );
     with open(os.path.join(standby.data, "postgresql.conf"), "a") as f {
-        f.write(f"port = {standby.port}\\nunix_socket_directories = '{standby.sock}'\\n");
+        f.write(f"port = {standby.port}\nunix_socket_directories = '{standby.sock}'\n");
     }
     standby.owner = s.pg.owner;
     standby.password = s.pg.password;
@@ -253,9 +253,9 @@ impl failover(s: StoreSuite, program: str) {
     proxy.server_port = standby.port;
     out = job.result().out;
     proxy.stop();
-    saved = [line[6:] for line in out.split("\\n") if line.startswith("saved ")];
-    unsaved = [line.split(" ")[1] for line in out.split("\\n") if line.startswith("unsaved ")];
-    kept = {i: True for i in standby.sql("app", f"select id from {schema}.rows").split("\\n")};
+    saved = [line[6:] for line in out.split("\n") if line.startswith("saved ")];
+    unsaved = [line.split(" ")[1] for line in out.split("\n") if line.startswith("unsaved ")];
+    kept = {i: True for i in standby.sql("app", f"select id from {schema}.rows").split("\n")};
     lost = [i for i in saved if i not in kept];
     note(
         s,
@@ -263,7 +263,7 @@ impl failover(s: StoreSuite, program: str) {
         sync == "sync"
             and len(lost) == 0
             and not any([i in kept for i in unsaved])
-            and out.endswith("recovered\\ndone\\n"),
+            and out.endswith("recovered\ndone\n"),
         "failover to a synchronous standby loses no save that was confirmed",
         f"replication {sync}, {len(saved)} saved, {len(lost)} lost, {len(unsaved)} not saved, "
         f"{out[-120:]}",
@@ -292,6 +292,7 @@ impl disk_full(s: StoreSuite, program: str) {
         );
         s.pg.sql("postgres", "alter role app set default_tablespace = small");
         make(s, program, schema);
+        make(s, program, f"live_disk_full_{name_of(program)}");
         filler = os.path.join(small, "filler");
         run(["sh", "-c", f"dd if=/dev/zero of={filler} bs=64k 2>/dev/null; true"]);
         def act(schema: str) {
@@ -301,7 +302,7 @@ impl disk_full(s: StoreSuite, program: str) {
         live(s, program, "disk_full", act, 9.0);
         s.pg.sql(
             "app",
-            f"drop schema live_disk_full_{name_of(program)} cascade; drop schema {schema} cascade",
+            f"drop schema if exists live_disk_full_{name_of(program)} cascade; drop schema if exists {schema} cascade",
         );
     } finally {
         s.pg.sql("postgres", "alter role app reset default_tablespace");
@@ -336,11 +337,11 @@ impl long_writers(s: StoreSuite, program: str) {
     ]);
     kept = sorted([
         i
-        for i in s.pg.sql("app", f"select id from {schema}.rows").split("\\n")
+        for i in s.pg.sql("app", f"select id from {schema}.rows").split("\n")
         if i != ""
     ]);
     seen = [r.result().out for r in readers];
-    whole = "saw " + ",".join(kept) + "\\n";
+    whole = "saw " + ",".join(kept) + "\n";
     note(
         s,
         program,

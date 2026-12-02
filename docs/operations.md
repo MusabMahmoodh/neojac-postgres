@@ -43,8 +43,9 @@ never goes on without TLS when that fails.
 - **`tls = "off"`** sends your data as plain text, and does not check who the server is. Anyone on the
   network between the two can read and change it. pgstore does not check that the host is local, so use
   this only on a network you trust, such as one machine.
-- **Channel binding** (SCRAM-SHA-256-PLUS) is not supported, so an address with `channel_binding` is
-  refused.
+- **Channel binding** (SCRAM-SHA-256-PLUS) is used where the server offers it over TLS, unless the
+  address says `channel_binding=disable`. With `require`, a server or a pooler that does not offer it is
+  refused. PgBouncer ends TLS itself, so the binding is to PgBouncer's certificate.
 - **Only SCRAM-SHA-256 password logins work.** `trust`, `cert`, `peer`, MD5 and plain passwords are
   refused. The password must be printable ASCII.
 - **The role's password must be stored with 4096 to 100000 SCRAM rounds.** Postgres uses its
@@ -114,8 +115,45 @@ graph from Postgres, with that save in it once.
   and no longer looks.
 - The other instances go on as usual.
 
-A watcher that restarts an app which fails its health check handles this, if that check makes a call
-that reads the graph. For its message, look for `restart this instance` in the app's log.
+**Or let it end itself:** with `on_unknown_kept = "exit"`, the instance writes why and ends with status
+75. Whatever runs it (Kubernetes, systemd, a container's restart rule) starts it again, and it reads the
+graph afresh. Otherwise, a health check that makes a call that reads the graph sees the refusal; look
+for `restart this instance` in the app's log.
+
+## Rotating the password
+
+A password is read as an instance starts. To change it with no downtime, use two roles:
+
+1. Make a second role that is a member of the first: `create role app_b login password '...'; grant app to app_b;`
+2. Restart the instances one at a time with `DATABASE_URL` naming `app_b`.
+3. Change the first role's password, or drop its `login`. Next time, go back the other way.
+
+An instance whose password is changed under it goes on with the connection it has, and is refused at its
+next login with `password authentication failed`.
+
+## Locks, vacuum and long transactions
+
+- **`VACUUM FULL`, `REINDEX` without `CONCURRENTLY`, `CLUSTER` and most `ALTER TABLE`** lock a table so
+  that saves wait. A save waits `lock_seconds` at a time, until `write_seconds`, and then fails with
+  "nothing was saved". Run them while the app is stopped, or use `REINDEX CONCURRENTLY`.
+- **A long transaction of another client** (an analytics query, `pg_dump`) does not stop saves, but
+  vacuum can't clear rows that changed while it runs, so tables grow until it ends.
+- **A replication slot that nothing reads** keeps every WAL file, so the disk fills. Set
+  `max_slot_wal_keep_size`, and drop slots that are no longer used.
+- **Transaction ids:** each save is one transaction. Let autovacuum run; watch
+  `age(datfrozenxid)` in `pg_database`.
+
+## What to watch
+
+| Watch | In |
+|---|---|
+| Lock waits on the `meta` row and on `rows` | `pg_stat_activity` (`wait_event_type = 'Lock'`), `pg_locks` |
+| Slow statements | `pg_stat_statements`, `log_min_duration_statement` |
+| Connections in use, and the limit | `pg_stat_activity`, `max_connections` |
+| Table and index sizes, dead rows | `pg_stat_user_tables` (`n_dead_tup`), `pg_total_relation_size` |
+| WAL kept and slots | `pg_ls_waldir()`, `pg_replication_slots` |
+| Transaction-id age | `age(datfrozenxid)` |
+| The app's own messages | `nothing was saved`, `may or may not have been kept`, `restart this instance` |
 
 ## Make calls safe to repeat
 
@@ -127,10 +165,14 @@ every `store` plugin. In our tests of two instances, it happened with pgstore, a
 shared file in 1 of 20 rounds.
 
 - **Look before you add.** Give what a call makes a key of its own, such as a request's id, and make it
-  only if it is not there. The call that runs again then finds it. Two instances can still add one key
-  at the same time, so no two callers may use the same key for different work.
-- **Adding to a number can count twice.** Where that matters, keep one item with its own key for each
-  thing counted, and count those.
+  only if it is not there. The call that runs again then finds it.
+- **Two instances can each add the same key at the same time.** neojac's store has no unique keys, so
+  looking first does not stop it: in our test, two instances asked to add one key at once both added it
+  in 96 to 98 runs of 100. Where a key must be unique, have one instance make it, or check for doubles
+  when you read.
+- **Adding to a number can count twice, and a number many calls change makes many of them conflict.**
+  In our test of a counter that every call raised, 15 to 64% of calls were answered 409, with 2 to 8
+  instances. Where that matters, keep one item with its own key for each thing counted, and count those.
 - **What a call does outside the graph is done again,** such as a letter or a payment. Give it a key
   that the other service recognises as a repeat.
 - **After a 409, look before you try again.** Use the same key.
@@ -154,6 +196,16 @@ empty, stop every instance and drop the schema. **This deletes its data:**
 ```sql
 drop schema my_app cascade;
 ```
+
+## Restores and failovers under running instances
+
+An instance knows how far it has read: a count of saves. If the database is restored from a backup, or
+fails over to a server that lacks the last saves, that count can be higher than the database's. pgstore
+then makes neojac read everything it holds again, so the instance serves what the database holds.
+
+This is not enough when, by the time the instance next calls, the database has as many saves again as
+the instance last saw: different saves under the same count look like nothing changed. So after a restore
+or a failover, still **restart every instance**, or stop them before you restore.
 
 ## Failover
 

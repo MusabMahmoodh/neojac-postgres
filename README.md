@@ -61,6 +61,8 @@ Each is a key of `[store.pgstore]`, and `JAC_STORE_<NAME>` overrides it where th
 | `transaction_seconds` | `10` | The longest a save's transaction may last. The server ends it then, which frees its lock |
 | `write_seconds` | `30` | The limit for a whole save, tries included: more than twice `transaction_seconds` |
 | `read_seconds` | `30` | The limit for a whole read |
+| `reconnect_after_idle_seconds` | `240` | A connection idle this long is opened again before it is used, since some networks drop idle connections without a word |
+| `on_unknown_kept` | `refuse` | What an instance does once a save it reported as failed turns out to have been kept: `refuse` every call until it is restarted, or `exit` with status 75, so that whatever runs it starts it again |
 
 ## The address
 
@@ -70,9 +72,12 @@ the user's name unless you give them. Write special characters in the password a
 - **TLS is checked unless you turn it off.** `sslmode` may be `require`, `verify-ca` or `verify-full`,
   and all three are checked in full, which is stricter than libpq for the first two. `disable` also
   needs `tls = "off"`.
-- **Any other parameter is refused,** `channel_binding` included. Some providers add it to the address
-  they give you. pgstore does not support channel binding, so it can't do what `require` asks for.
-- **Only SCRAM-SHA-256 logins work,** with a password of printable ASCII characters.
+- **`channel_binding`** may be `prefer` (the default), `require` or `disable`. With TLS, and a server
+  that offers it, the login is bound to the server's certificate (SCRAM-SHA-256-PLUS), so a server in
+  the middle with a certificate of its own is refused. Addresses as Neon gives them work.
+- **Any other parameter is refused.**
+- **Only SCRAM-SHA-256 logins work,** with a password of printable ASCII characters. IAM logins and
+  client certificates are not supported (see the [roadmap](ROADMAP.md)).
 
 ## When something goes wrong
 
