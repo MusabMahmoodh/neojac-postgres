@@ -12,7 +12,8 @@ graph layers {
             | limits_suite
             | schedule_suite
             | auth_suite
-            | files_suite;
+            | files_suite
+            | place_suite;
     }
     layer top { main; }
 }
@@ -48,6 +49,9 @@ graph import {
     harness ++> files_suite { Checks, Postgres, Work, run, write_file }
     store_suite ++> files_suite { shipped }
     files_suite ++> main { files_tests }
+    harness ++> place_suite { Checks, Postgres, Work, run, write_file }
+    auth_suite ++> place_suite { Server }
+    place_suite ++> main { place_tests }
     hostile ++> client_suite { Hostile }
     mitm ++> client_suite { Middle }
     proxy ++> client_suite | store_parts | race_suite | bench_parts | app_suite { Proxy }
