@@ -4,7 +4,11 @@ impl started(program: str, schema: str, step: str, seconds: str, env: dict[str, 
         whole[k] = v;
     }
     return subprocess.Popen(
-        [program, schema, step, seconds], env=whole, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+        [program, schema, step, seconds],
+        env=whole,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
     );
 }
 
@@ -18,7 +22,11 @@ impl heard(procs: list[any], word: str) -> list[list[str]] {
             }
         }
     }
-    out.sort(key=lambda (l: list[str]) -> float { return float(l[len(l) - 1]) if l[len(l) - 1][0:1].isdigit() else 0.0; });
+    out.sort(
+        key=lambda (l: list[str]) -> float {
+            return float(l[len(l) - 1]) if l[len(l) - 1][0:1].isdigit() else 0.0;
+        },
+    );
     return out;
 }
 
@@ -27,14 +35,23 @@ impl schedule_tests(w: Work, checks: Checks, port: int) {
     shutil.copytree(os.path.join(w.repo, "pgschedule"), w.at("pgschedulelib"));
     write_file(
         os.path.join(w.at("pgschedulelib"), "jac.toml"),
-        "[project]\nname = \"pgschedulelib\"\nkind = \"library\"\n\n[packages]\npgclient = { path = \"../pgclient\" }\n",
+        "[project]\n"
+        "name = \"pgschedulelib\"\n"
+        "kind = \"library\"\n\n"
+        "[packages]\n"
+        "pgclient = { path = \"../pgclient\" }\n",
     );
     shutil.copytree("schedule_probe", w.at("schedule_probe"));
     for space in ["nat", "py"] {
         got = run([w.neojac, "check", "--space", space], cwd=w.at("schedule_probe"));
-        checks.note(got.code == 0, f"the schedule probe checks for the space {space}", got.err[:600]);
+        checks.note(
+            got.code == 0, f"the schedule probe checks for the space {space}", got.err[:600]
+        );
     }
-    programs = [w.build(w.at("schedule_probe"), app) for app in ["schedulenative", "schedulepython"]];
+    programs = [
+        w.build(w.at("schedule_probe"), app)
+        for app in ["schedulenative", "schedulepython"]
+    ];
     pg = Postgres(w=w, port=port);
     pg.make();
     env = {"DATABASE_URL": pg.url()};
@@ -44,7 +61,9 @@ impl schedule_tests(w: Work, checks: Checks, port: int) {
             schema = "sch_" + name.replace("-", "_");
             procs = [started(program, schema, "beat", "18", env) for _ in range(3)];
             time.sleep(8.0);
-            holder = pg.sql("app", f"select holder from {schema}.turns where name = 'probe.beat'").strip();
+            holder = pg.sql(
+                "app", f"select holder from {schema}.turns where name = 'probe.beat'"
+            ).strip();
             pid = holder.split("-")[len(holder.split("-")) - 2] if holder != "" else "";
             killed_at = time.time();
             for p in procs {

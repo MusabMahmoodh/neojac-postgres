@@ -3,6 +3,12 @@
 The tables, the rules of a save and the order of its conflicts (`store.jac`, `impl/store.impl.jac`) are
 adapted from the `sqlite` plugin of [neojac](https://github.com/jaseci-labs/neojac), under this license:
 
+`pgaccountbook/` is a copy of neojac's `accountbook` library (libraries/accountbook at commit 892d243, released in
+0.5.8), renamed, because a plugin outside neojac's tree can't declare a library neojac ships
+([neojac#149](https://github.com/jaseci-labs/neojac/issues/149)). It goes once that is possible. How `pgschedule`
+keeps time and runs a turn (`keep_time`, `turn_of`, `run_once`) is adapted from neojac's `loop_schedule` plugin. All
+are under this license:
+
 ```text
 MIT License
 

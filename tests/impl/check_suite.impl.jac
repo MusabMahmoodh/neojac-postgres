@@ -24,9 +24,18 @@ impl check_tests(w: Work, checks: Checks) {
     passes(w, checks, "arch of pgclient", ["arch"], os.path.join(w.repo, "pgclient"));
     passes(w, checks, "arch of pglimits", ["arch"], os.path.join(w.repo, "pglimits"));
     passes(w, checks, "arch of pgschedule", ["arch"], os.path.join(w.repo, "pgschedule"));
+    passes(w, checks, "arch of pgauth", ["arch"], os.path.join(w.repo, "pgauth"));
     for f in files {
         ours = f == "store.jac"
-            or ((f.startswith("pgclient/") or f.startswith("pglimits/") or f.startswith("pgschedule/")) and "/impl/" not in f);
+            or (
+                (
+                    f.startswith("pgclient/")
+                    or f.startswith("pglimits/")
+                    or f.startswith("pgschedule/")
+                    or f.startswith("pgauth/")
+                )
+                and "/impl/" not in f
+            );
         if ours and f.endswith(".jac") and not f.endswith(".test.jac") {
             passes(w, checks, f"check {f}", ["check", f], w.repo);
             if f.replace(".jac", ".test.jac") in files {

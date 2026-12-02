@@ -1,0 +1,14 @@
+[project]
+name = "pgauth"
+kind = "plugin"
+version = "0.1.0"
+neojac = "0.5.8"
+
+[plugin]
+fills = "auth"
+interface_ver = 4
+class = "pgauth.auth.PgAuth"
+
+[packages]
+pgaccountbook = { path = "../pgaccountbook" }
+pgclient = { path = "../pgclient" }

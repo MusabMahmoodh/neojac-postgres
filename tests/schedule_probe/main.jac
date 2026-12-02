@@ -18,7 +18,14 @@ def slow;
 def in_thread(f: Callable[[], None]);
 
 with entry {
-    s = PgSchedule(schema=sys.argv[1], tls="off", hold_seconds=3, connect_seconds=1.0, call_seconds=2.0, silence_seconds=2.0);
+    s = PgSchedule(
+        schema=sys.argv[1],
+        tls="off",
+        hold_seconds=3,
+        connect_seconds=1.0,
+        call_seconds=2.0,
+        silence_seconds=2.0,
+    );
     s.open(Here());
     work = [Scheduled(name="probe.beat", every=2.0, run=beat)]
         if sys.argv[2] == "beat"
