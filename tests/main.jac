@@ -18,13 +18,14 @@ with entry {
                 "limits",
                 "schedule",
                 "auth",
+                "files",
             ]
             for a in asked
         ])
     {
         sys.stderr.write(
             "usage: neojac run pgstoretests -- check | client | store | app | breaks | bench | "
-            "appbench | load | ops | limits | schedule | auth ...\n",
+            "appbench | load | ops | limits | schedule | auth | files ...\n",
         );
         sys.exit(2);
     }
@@ -74,6 +75,9 @@ with entry {
     }
     if "auth" in asked {
         auth_tests(w, checks, port + 20);
+    }
+    if "files" in asked {
+        files_tests(w, checks, port + 24);
     }
     if "bench" in asked {
         store_bench(w, checks, port + 10);

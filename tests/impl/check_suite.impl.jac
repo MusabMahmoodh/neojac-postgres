@@ -25,6 +25,7 @@ impl check_tests(w: Work, checks: Checks) {
     passes(w, checks, "arch of pglimits", ["arch"], os.path.join(w.repo, "pglimits"));
     passes(w, checks, "arch of pgschedule", ["arch"], os.path.join(w.repo, "pgschedule"));
     passes(w, checks, "arch of pgauth", ["arch"], os.path.join(w.repo, "pgauth"));
+    passes(w, checks, "arch of pgfiles", ["arch"], os.path.join(w.repo, "pgfiles"));
     for f in files {
         ours = f == "store.jac"
             or (

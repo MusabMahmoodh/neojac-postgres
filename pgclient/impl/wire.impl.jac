@@ -69,6 +69,17 @@ impl bigint(n: int) -> Param {
     return Param(type_id=BIGINT, value=struct.pack("!q", n));
 }
 
+impl bytea(data: bytes) -> Param {
+    return Param(type_id=BYTEA, value=data);
+}
+
+impl unhexed(said: str) -> bytes {
+    if not said.startswith("\\x") {
+        raise ValueError("a bytea value is read as hex, and this one is not");
+    }
+    return bytes.fromhex(said[2:]);
+}
+
 impl array(type_id: int, of: int, items: list[bytes]) -> Param {
     if len(items) == 0 {
         return Param(type_id=type_id, value=struct.pack("!iiI", 0, 0, of));
