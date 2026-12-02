@@ -27,7 +27,9 @@ obj Instance {
 
     def stop;
 
-    def call(function: str, args: dict[str, any] = {}) -> Reply;
+    def call(function: str, args: dict[str, any] = {}, token: str = "") -> Reply;
+
+    def auth(action: str, body: dict[str, any]) -> Reply;
 }
 
 obj Tally {
@@ -53,4 +55,13 @@ def same_app(w: Work, checks: Checks, pg: Postgres, host: str, program: str);
 def unknown_save(w: Work, checks: Checks, pg: Postgres, host: str, program: str);
 def load(one: Instance, clients: int, seconds: float) -> list[float];
 def bench_app(w: Work, pg: Postgres, host: str, program: str);
-def app_tests(w: Work, checks: Checks, port: int, git: str, rev: str, tests: bool, bench: bool);
+def sign_up(one: Instance, user: str, password: str) -> str;
+def restored(w: Work, checks: Checks, pg: Postgres, host: str, program: str);
+def ends_itself(w: Work, checks: Checks, pg: Postgres, host: str, program: str);
+def one_root(w: Work, checks: Checks, pg: Postgres, host: str, program: str);
+def many_at_once(w: Work, checks: Checks, pg: Postgres, host: str, program: str);
+def hot_counter(w: Work, checks: Checks, pg: Postgres, host: str, program: str);
+def find_or_add(w: Work, checks: Checks, pg: Postgres, host: str, program: str);
+def app_tests(
+    w: Work, checks: Checks, port: int, git: str, rev: str, tests: bool, bench: bool, loading: bool
+);

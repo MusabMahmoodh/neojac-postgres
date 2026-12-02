@@ -5,13 +5,13 @@ with entry {
     asked = sys.argv[1:];
     if len(asked) == 0
         or not all([
-            a in ["check", "client", "store", "app", "breaks", "bench", "appbench"]
+            a in ["check", "client", "store", "app", "breaks", "bench", "appbench", "load"]
             for a in asked
         ])
     {
         sys.stderr.write(
             "usage: neojac run pgstoretests -- check | client | store | app | breaks | bench | "
-            "appbench ...\n",
+            "appbench | load ...\n",
         );
         sys.exit(2);
     }
@@ -53,7 +53,7 @@ with entry {
     if "bench" in asked {
         store_bench(w, checks, port + 10);
     }
-    if "app" in asked or "appbench" in asked {
+    if "app" in asked or "appbench" in asked or "load" in asked {
         app_tests(
             w,
             checks,
@@ -62,6 +62,7 @@ with entry {
             needed("REV"),
             "app" in asked,
             "appbench" in asked,
+            "load" in asked,
         );
     }
     version = run([w.neojac, "--version"]).out.strip();

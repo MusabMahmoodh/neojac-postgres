@@ -17,3 +17,4 @@ def:pub ties(name: str) -> list[str];
 def:pub drop(name: str) -> list[str];
 def:pub twice(name: str) -> list[str];
 def:pub swept -> int;
+def:prot mine -> int;

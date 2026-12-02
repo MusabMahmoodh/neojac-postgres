@@ -259,6 +259,40 @@ impl safeguards -> list[Break] {
                 ),
             ],
         ),
+        Break(
+            name="a login is bound to the server's certificate",
+            suite="client",
+            part="",
+            want="a server in the middle is found out",
+            edits=[
+                Edit(
+                    path=CONNECTION,
+                    old="    if plus and bound is not None and self.address.binding != \"disable\" "
+                        "{",
+                    new="    if plus and bound is None and self.address.binding != \"disable\" {",
+                ),
+            ],
+        ),
+        Break(
+            name="a store behind its reader is noticed",
+            suite="store",
+            part="races",
+            want="a store behind its reader",
+            edits=[
+                Edit(
+                    path=STORE,
+                    old="mark < now_at - KEPT_GONE or mark > now_at",
+                    new="mark < now_at - KEPT_GONE",
+                ),
+            ],
+        ),
+        Break(
+            name="an instance ends itself when it is told to",
+            suite="app",
+            part="",
+            want="with on_unknown_kept = exit",
+            edits=[Edit(path=STORE, old="        os._exit(75);\n", new="")],
+        ),
     ];
 }
 
@@ -291,14 +325,26 @@ impl break_tests(w: Work, checks: Checks, port: int) {
             checks.note(False, f"without it, a test fails: {b.name}", wrong);
             continue;
         }
+        env: dict[str, str] = {
+            "WORK": os.path.join(place, "work"),
+            "PORT": str(port),
+            "ONLY": b.part,
+            "PGBOUNCER": "",
+        };
+        if b.suite == "app" {
+            for step in [
+                ["init", "-q"],
+                ["add", "-A"],
+                ["-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "broken"],
+            ] {
+                run(["git"] + step, cwd=place);
+            }
+            env["GIT"] = "file://" + place;
+            env["REV"] = run(["git", "rev-parse", "HEAD"], cwd=place).out.strip();
+        }
         got = run(
             [w.neojac, "run", "pgstoretests", "--", b.suite],
-            env={
-                "WORK": os.path.join(place, "work"),
-                "PORT": str(port),
-                "ONLY": b.part,
-                "PGBOUNCER": "",
-            },
+            env=env,
             cwd=os.path.join(place, "tests"),
             limit=1500.0,
         );

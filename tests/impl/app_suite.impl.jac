@@ -38,16 +38,36 @@ impl Instance.stop {
     }
 }
 
-impl Instance.call(function: str, args: dict[str, any] = {}) -> Reply {
+impl Instance.call(function: str, args: dict[str, any] = {}, token: str = "") -> Reply {
+    heads: dict[str, str] = {"Content-Type": "application/json"};
+    if token != "" {
+        heads["Authorization"] = "Bearer " + token;
+    }
     request = urllib.request.Request(
         f"http://127.0.0.1:{self.port}/__jac/call/web/api/{function}",
         data=json.dumps({"args": args}).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers=heads,
     );
     try {
         with urllib.request.urlopen(request, timeout=60.0) as got {
             whole: dict[str, any] = json.loads(got.read().decode("utf-8"));
             return Reply(status=200, data=whole["data"]);
+        }
+    } except urllib.error.HTTPError as e {
+        return Reply(status=e.code, data=e.read().decode("utf-8", "replace")[:200]);
+    }
+}
+
+impl Instance.auth(action: str, body: dict[str, any]) -> Reply {
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{self.port}/__jac/auth/{action}",
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+    );
+    try {
+        with urllib.request.urlopen(request, timeout=30.0) as got {
+            whole: dict[str, any] = json.loads(got.read().decode("utf-8"));
+            return Reply(status=200, data=whole.get("data", whole));
         }
     } except urllib.error.HTTPError as e {
         return Reply(status=e.code, data=e.read().decode("utf-8", "replace")[:200]);
@@ -366,7 +386,349 @@ impl bench_app(w: Work, pg: Postgres, host: str, program: str) {
     print(f"{host} | size of the program file, MB | {size}");
 }
 
-impl app_tests(w: Work, checks: Checks, port: int, git: str, rev: str, tests: bool, bench: bool) {
+impl sign_up(one: Instance, user: str, password: str) -> str {
+    got = one.auth("register", {"username": user, "password": password});
+    if got.status != 200 {
+        return "";
+    }
+    data: dict[str, any] = got.data;
+    return str(data.get("token", ""));
+}
+
+impl restored(w: Work, checks: Checks, pg: Postgres, host: str, program: str) {
+    schema = "restore_" + host;
+    one = instance(
+        w, program, pg.port + 3, schema, {"JAC_STORE_SCHEMA": schema, "DATABASE_URL": pg.url()}
+    );
+    dump = w.at(schema + ".dump");
+    try {
+        one.start();
+        for name in ["a", "b"] {
+            one.call("add", {"name": name});
+        }
+        run(
+            [
+                os.path.join(w.pgbin, "pg_dump"),
+                "--schema=" + schema,
+                "--format=custom",
+                "--file=" + dump,
+            ] + ["-h", pg.sock, "-p", str(pg.port), "-U", "super", "app"],
+            env={"PGPASSWORD": pg.owner},
+        );
+        one.call("add", {"name": "c"});
+        before = one.call("names").data;
+        pg.sql("app", f"drop schema {schema} cascade");
+        back = run(
+            [
+                os.path.join(w.pgbin, "pg_restore"),
+                "-d",
+                "app",
+                "-h",
+                pg.sock,
+                "-p",
+                str(pg.port),
+            ] + ["-U", "super", dump],
+            env={"PGPASSWORD": pg.owner},
+        );
+        after = one.call("names");
+        added = one.call("add", {"name": "d"});
+        fresh = instance(
+            w,
+            program,
+            pg.port + 4,
+            schema + "_fresh",
+            {"JAC_STORE_SCHEMA": schema, "DATABASE_URL": pg.url()},
+        );
+        fresh.start();
+        seen = fresh.call("names");
+        fresh.stop();
+        checks.note(
+            back.code == 0
+                and sorted(before) == ["a", "b", "c"]
+                and after.status == 200
+                and sorted(after.data) == ["a", "b"]
+                and added.status == 200
+                and sorted(seen.data) == ["a", "b", "d"],
+            f"{host}: a backup restored under a running instance is what it then serves",
+            f"before {before}, after {after.data}, an add {added.status}, a new instance "
+            f"{seen.data} {back.err[:200]}",
+        );
+    } finally {
+        one.stop();
+    }
+}
+
+impl ends_itself(w: Work, checks: Checks, pg: Postgres, host: str, program: str) {
+    proxy = Proxy(port=pg.port + 4, server_port=pg.port, mode="reply", dark=9.0, armed=False);
+    proxy.start();
+    env: dict[str, str] = {
+        "JAC_STORE_SCHEMA": "ends_" + host,
+        "JAC_STORE_ON_UNKNOWN_KEPT": "exit",
+        "JAC_STORE_CONNECT_SECONDS": "1",
+        "JAC_STORE_SILENCE_SECONDS": "1.2",
+        "JAC_STORE_LOCK_SECONDS": "0.4",
+        "JAC_STORE_STATEMENT_SECONDS": "1",
+        "JAC_STORE_IDLE_SECONDS": "1",
+        "JAC_STORE_TRANSACTION_SECONDS": "1.5",
+        "JAC_STORE_WRITE_SECONDS": "4",
+        "DATABASE_URL": pg.url("127.0.0.1", pg.port + 4),
+    };
+    one = instance(w, program, pg.port + 3, "ends_" + host, env);
+    try {
+        one.start();
+        one.call("add", {"name": "before"});
+        proxy.armed = True;
+        lost = one.call("add", {"name": "lost"});
+        time.sleep(6.0);
+        one.call("names");
+        code: any = one.process.wait(10) if one.process is not None else None;
+        why = "ending the program so that it starts again" in one.said();
+        one.process = None;
+        again = one.start();
+        after = one.call("names");
+        checks.note(
+            lost.status == 500
+                and code == 75
+                and why
+                and again
+                and after.data == ["before", "lost"],
+            f"{host}: with on_unknown_kept = exit, the instance ends, and starts again with the "
+            f"save once",
+            f"exit {code}, said why: {why}, then {after.data}",
+        );
+    } finally {
+        one.stop();
+        proxy.stop();
+    }
+}
+
+impl one_root(w: Work, checks: Checks, pg: Postgres, host: str, program: str) {
+    schema = "roots_" + host;
+    accounts = w.at(schema + "_accounts.db");
+    both = [
+        instance(
+            w,
+            program,
+            pg.port + 3 + k,
+            f"{schema}_{k}",
+            {"JAC_STORE_SCHEMA": schema, "JAC_AUTH_PATH": accounts, "DATABASE_URL": pg.url()},
+        )
+        for k in range(2)
+    ];
+    bad: list[str] = [];
+    try {
+        for one in both {
+            one.start();
+        }
+        for k in range(10) {
+            token = sign_up(both[0], f"user{k}", f"pw-{k}-a1b2c3d4");
+            if token == "" {
+                bad.append("no sign-up");
+                break;
+            }
+            replies: list[Reply] = [Reply(status=0, data=None), Reply(status=0, data=None)];
+            def first(n: int) {
+                replies[n] = both[n].call("mine", {}, token);
+            }
+            ts = [threading.Thread(target=first, args=(n,)) for n in range(2)];
+            for t in ts {
+                t.start();
+            }
+            for t in ts {
+                t.join();
+            }
+            if [r.status for r in replies] != [200, 200] {
+                bad.append(f"user{k}: {[r.status for r in replies]} {replies[0].data}");
+            }
+        }
+        roots = pg.sql("app", f"select count(*), count(distinct caller) from {schema}.roots");
+        checks.note(
+            len(bad) == 0 and roots == "10|10",
+            f"{host}: each user's first call on two instances at once makes one root, 10 times",
+            f"roots and users {roots} {bad[:2]}",
+        );
+    } finally {
+        for one in both {
+            one.stop();
+        }
+    }
+}
+
+impl many_at_once(w: Work, checks: Checks, pg: Postgres, host: str, program: str) {
+    schema = "many_" + host;
+    one = instance(
+        w, program, pg.port + 3, schema, {"JAC_STORE_SCHEMA": schema, "DATABASE_URL": pg.url()}
+    );
+    try {
+        one.start();
+        for i in range(20) {
+            one.call("add", {"name": f"n{i}"});
+        }
+        want = sorted([f"n{i}" for i in range(20)]);
+        wrong: list[str] = [];
+        done = [0];
+        turn = threading.Lock();
+        def caller {
+            for _ in range(4) {
+                got = one.call("names");
+                with turn {
+                    done[0] += 1;
+                    if got.status != 200 or sorted(got.data) != want {
+                        wrong.append(f"{got.status} {str(got.data)[:80]}");
+                    }
+                }
+            }
+        }
+        threads = [threading.Thread(target=caller) for _ in range(256)];
+        for t in threads {
+            t.start();
+        }
+        for t in threads {
+            t.join();
+        }
+        checks.note(
+            len(wrong) == 0 and done[0] == 1024,
+            f"{host}: 256 calls at once on one connection, each answered right",
+            f"{done[0]} calls, {len(wrong)} wrong {wrong[:2]}",
+        );
+    } finally {
+        one.stop();
+    }
+}
+
+impl hot_counter(w: Work, checks: Checks, pg: Postgres, host: str, program: str) {
+    print(
+        f"{host}, a hot counter for 5 s: instances, clients | calls a second, 409s, p50 ms, p99 "
+        f"ms, count against successes",
+    );
+    for count in [2, 4, 8] {
+        for clients in [10, 50, 200] {
+            schema = f"hot_{host}_{count}_{clients}";
+            fleet = [
+                instance(
+                    w,
+                    program,
+                    pg.port + 3 + k,
+                    f"{schema}_{k}",
+                    {"JAC_STORE_SCHEMA": schema, "DATABASE_URL": pg.url()},
+                )
+                for k in range(count)
+            ];
+            times: list[float] = [];
+            codes: dict[int, int] = {};
+            turn = threading.Lock();
+            try {
+                for one in fleet {
+                    one.start();
+                }
+                fleet[0].call("hit");
+                until = time.monotonic() + 5.0;
+                def client(n: int) {
+                    mine: list[float] = [];
+                    seen: dict[int, int] = {};
+                    while time.monotonic() < until {
+                        began = time.perf_counter();
+                        got = fleet[n % count].call("hit");
+                        seen[got.status] = seen.get(got.status, 0) + 1;
+                        if got.status == 200 {
+                            mine.append((time.perf_counter() - began) * 1000.0);
+                        }
+                    }
+                    with turn {
+                        for ms in mine {
+                            times.append(ms);
+                        }
+                        for (code, n_seen) in seen.items() {
+                            codes[code] = codes.get(code, 0) + n_seen;
+                        }
+                    }
+                }
+                threads = [threading.Thread(target=client, args=(n,)) for n in range(clients)];
+                for t in threads {
+                    t.start();
+                }
+                for t in threads {
+                    t.join();
+                }
+                kept = fleet[1].call("hits");
+                good = codes.get(200, 0);
+                total = sum(list(codes.values()));
+                value = int(kept.data[0]) if kept.status == 200 and len(kept.data) == 1 else -1;
+                times = sorted(times);
+                p50 = times[len(times) // 2] if len(times) > 0 else 0.0;
+                p99 = times[len(times) * 99 // 100] if len(times) > 0 else 0.0;
+                print(
+                    f"{host} | {count}, {clients} | {good / 5.0:.0f} | "
+                    f"{100.0 * codes.get(409, 0) / max(1, total):.1f}% | {p50:.1f} | {p99:.1f} | "
+                    f"{value} against {good + 1}",
+                );
+                checks.note(
+                    value >= good + 1 and all([c in [200, 409] for c in codes]),
+                    f"{host}: a hot counter on {count} instances with {clients} clients loses no "
+                    f"count",
+                    f"{codes}",
+                );
+            } finally {
+                for one in fleet {
+                    one.stop();
+                }
+            }
+        }
+    }
+}
+
+impl find_or_add(w: Work, checks: Checks, pg: Postgres, host: str, program: str) {
+    schema = "find_" + host;
+    both = [
+        instance(
+            w,
+            program,
+            pg.port + 3 + k,
+            f"{schema}_{k}",
+            {"JAC_STORE_SCHEMA": schema, "DATABASE_URL": pg.url()},
+        )
+        for k in range(2)
+    ];
+    try {
+        for one in both {
+            one.start();
+        }
+        for k in range(100) {
+            gate = threading.Barrier(2);
+            def adder(n: int) {
+                gate.wait();
+                both[n].call("add", {"name": f"key{k}"});
+            }
+            ts = [threading.Thread(target=adder, args=(n,)) for n in range(2)];
+            for t in ts {
+                t.start();
+            }
+            for t in ts {
+                t.join();
+            }
+        }
+        names: list[str] = both[0].call("names").data;
+        twice = len([k for k in range(100) if names.count(f"key{k}") > 1]);
+        missing = len([k for k in range(100) if names.count(f"key{k}") == 0]);
+        print(
+            f"{host} | find-or-add on one key from two instances at once, 100 runs | "
+            f"{100 - twice - missing} with one node, {twice} with more, {missing} with none",
+        );
+        checks.note(
+            missing == 0,
+            f"{host}: find-or-add from two instances never leaves a key with no node",
+            f"{twice} runs with more than one",
+        );
+    } finally {
+        for one in both {
+            one.stop();
+        }
+    }
+}
+
+impl app_tests(
+    w: Work, checks: Checks, port: int, git: str, rev: str, tests: bool, bench: bool, loading: bool
+) {
     pg = Postgres(w=w, port=port);
     programs = {host: installed(w, checks, host, git, rev) for host in ["native", "cpython"]};
     try {
@@ -374,6 +736,10 @@ impl app_tests(w: Work, checks: Checks, port: int, git: str, rev: str, tests: bo
         for (host, program) in programs.items() {
             if bench {
                 bench_app(w, pg, host, program);
+            }
+            if loading {
+                hot_counter(w, checks, pg, host, program);
+                find_or_add(w, checks, pg, host, program);
             }
             if not tests {
                 continue;
@@ -422,6 +788,10 @@ impl app_tests(w: Work, checks: Checks, port: int, git: str, rev: str, tests: bo
             }
             same_app(w, checks, pg, host, program);
             unknown_save(w, checks, pg, host, program);
+            restored(w, checks, pg, host, program);
+            ends_itself(w, checks, pg, host, program);
+            one_root(w, checks, pg, host, program);
+            many_at_once(w, checks, pg, host, program);
         }
     } finally {
         pg.stop();

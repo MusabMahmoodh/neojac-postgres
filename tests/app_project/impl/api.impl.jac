@@ -53,3 +53,7 @@ impl twice(name: str) -> list[str] {
 impl swept -> int {
     return sweep();
 }
+
+impl mine -> int {
+    return len([root --> [?:Item]]);
+}
