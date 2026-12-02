@@ -107,6 +107,7 @@ On Linux x86_64, neojac 0.5.8, Postgres 18.6, in native and cpython spaces. The 
 | `pgfiles`: the same 29 answers as `local_files` (empty, 1 byte, a piece, a piece and a byte, an append repeated after a lost reply, a wrong offset, reads at the edges, errors, drop, every, three pieces and five bytes); a file begun in one process, written by a second, read by a third | all |
 | The place: two instances of one app answer as one instance on the standard plugins, call by call (an account, notes written on both, a file read on the other, a limit counted across both, a scheduled function once a turn); everything kept after every instance restarts | all |
 | A larger app, its source unchanged, built for the place: two instances sharing only Postgres answer as one instance on the standard plugins, status and body, signed out, signed in on either instance, and after every instance restarts | all |
+| Supabase (17.12): the place, as two instances, the same as one instance on the standard plugins, through the session pooler and through the transaction pooler with `pgbouncer=true`; TLS checked against Supabase's CA | all |
 | Each safeguard taken out in turn: the window of a limit, refusing a use that can't be counted, a turn's period, a turn still running, renewing a turn, an address taken, appending only at the end, pieces read in order, reading only a whole file | 9 of 9 caught |
 
 ## Speed and memory

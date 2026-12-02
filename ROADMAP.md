@@ -28,7 +28,7 @@ These need accounts, a cluster or a machine left running, which the 0.1 tests di
 | Item | What is needed | Pass when |
 |---|---|---|
 | AWS RDS and Aurora | An account, and a database made for the tests | It connects with TLS checked, and the replies match `sqlite` |
-| Supabase, directly and through its pooler | A project | The same, through both |
+| Supabase, directly | A project with an IPv4 address, or IPv6 where the tests run | The same as its poolers. Both poolers are tested: the transaction pooler with `pgbouncer=true` |
 | Neon | A project | Its default address connects (0.1 supports the channel binding it asks for) |
 | Google Cloud SQL | A project | The same as RDS |
 | Kubernetes | A cluster | With `on_unknown_kept = "exit"`, a pod that ends is started again, with the save kept once |

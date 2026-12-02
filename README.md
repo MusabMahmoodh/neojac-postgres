@@ -126,6 +126,10 @@ the user's name unless you give them. Write special characters in the password a
   that offers it, the login is bound to the server's certificate (SCRAM-SHA-256-PLUS), so a server in
   the middle with a certificate of its own is refused. Addresses in the form Neon gives them
   (`?sslmode=require&channel_binding=require`) are accepted; Neon itself has not been tested.
+- **`pgbouncer=true`** says a transaction pooler stands between the app and Postgres that answers only
+  the first of several statements sent together while no transaction is open, as Supabase's
+  transaction pooler (port 6543) does. Each statement is then sent on its own until a transaction
+  begins, which costs a round trip each. PgBouncer itself and Supabase's session pooler do not need it.
 - **Any other parameter is refused.**
 - **Only SCRAM-SHA-256 logins work,** with a password of printable ASCII characters. IAM logins and
   client certificates are not supported (see the [roadmap](ROADMAP.md)).
@@ -173,13 +177,19 @@ certificates and passwords, and are in `tests/`.
 | A restart, a hang, ended connections, a read-only server and no free connections while saving; a role with only the rows' rights; 100,000 rows in one save | 17.12, 18.6, 19.0, not through PgBouncer |
 | 8 writers for 10 minutes (50,474 saves, each seen by two readers), Postgres killed with `kill -9`, the network cut for 30 s, idle connections dropped by a NAT, a table locked, a long reader, a password rotated, a full disk, a failover to a synchronous standby, 1,100,001 rows and a node with 100,000 edges | 18.6, not through PgBouncer |
 | Apps that install it from git: two instances that write at once, restarts, the same replies as with `sqlite`, an unknown save, a backup restored under a running instance, one root per user, 256 calls at once | 18.6 |
+| Supabase: an app built for `place/`, as two instances, call by call against one instance on the standard plugins, kept after a restart, TLS checked against Supabase's CA; through the session pooler, and through the transaction pooler with `pgbouncer=true` | Supabase 17.12 |
 
 PgBouncer was in transaction mode with 2 server connections. Each safeguard is also taken out in turn,
-to see that the test named for it fails: 23 of 23 were caught.
+to see that the test named for it fails: 23 of 23 were caught, and the one added for `pgbouncer=true`
+was caught on its own.
 
-**Not tested:** real providers (RDS, Aurora, Supabase, Neon, Cloud SQL), Kubernetes, days of steady use,
-a major-version upgrade, more than 1,100,001 rows, other poolers, other systems, signing in across
-machines, and a host name with several addresses. The [roadmap](ROADMAP.md) says when each is planned.
+Kubernetes, with pods on kind and Postgres outside the cluster, is tested in
+[neojac-kubernetes](https://github.com/MusabMahmoodh/neojac-kubernetes)'s place.
+
+**Not tested:** other providers (RDS, Aurora, Neon, Cloud SQL), Supabase's direct address (IPv6 only on
+its free plan), a cloud Kubernetes cluster, days of steady use, a major-version upgrade, more than
+1,100,001 rows, other poolers, other systems, signing in across machines, and a host name with several
+addresses. The [roadmap](ROADMAP.md) says when each is planned.
 
 ## Speed and memory
 
