@@ -55,6 +55,8 @@ impl Instance.call(function: str, args: dict[str, any] = {}, token: str = "") ->
         }
     } except urllib.error.HTTPError as e {
         return Reply(status=e.code, data=e.read().decode("utf-8", "replace")[:200]);
+    } except OSError as gone {
+        return Reply(status=-1, data=f"no reply: {type(gone).__name__}");
     }
 }
 

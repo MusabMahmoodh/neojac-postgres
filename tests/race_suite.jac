@@ -44,7 +44,15 @@ def races(s: StoreSuite);
 
 def refused_starts(s: StoreSuite, program: str);
 
-def live(s: StoreSuite, program: str, what: str, act: Callable[[str], None]);
+def live(
+    s: StoreSuite,
+    program: str,
+    what: str,
+    act: Callable[[str], None],
+    seconds: float = 9.0,
+    port: int = 0,
+    longest: float = 6.5,
+);
 
 def backends(s: StoreSuite) -> list[int];
 

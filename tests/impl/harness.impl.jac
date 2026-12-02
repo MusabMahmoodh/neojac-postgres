@@ -198,7 +198,10 @@ impl Postgres.make {
     }
     write_file(
         os.path.join(self.data, "pg_hba.conf"),
-        "local all all scram-sha-256\nhost all all 127.0.0.1/32 scram-sha-256\n",
+        "local all all scram-sha-256\n"
+        "host all all 127.0.0.1/32 scram-sha-256\n"
+        "local replication all scram-sha-256\n"
+        "host replication all 127.0.0.1/32 scram-sha-256\n",
     );
     if self.tls {
         self.use("good");

@@ -321,10 +321,20 @@ impl refused_starts(s: StoreSuite, program: str) {
     );
 }
 
-impl live(s: StoreSuite, program: str, what: str, act: Callable[[str], None]) {
+impl live(
+    s: StoreSuite,
+    program: str,
+    what: str,
+    act: Callable[[str], None],
+    seconds: float = 9.0,
+    port: int = 0,
+    longest: float = 6.5,
+) {
     schema = f"live_{what}_{name_of(program)}";
     make(s, program, schema);
-    job = Job(s=s, program=program, args=["live", schema, "9"], port=s.port).start();
+    job = Job(
+        s=s, program=program, args=["live", schema, str(seconds)], port=port if port > 0 else s.port
+    ).start();
     time.sleep(1.5);
     act(schema);
     out = job.result().out;
@@ -351,7 +361,7 @@ impl live(s: StoreSuite, program: str, what: str, act: Callable[[str], None]) {
         and len(saved) > 5
         and out.endswith("recovered\ndone\n")
         and last != ""
-        and float(last) < 6.5;
+        and float(last) < longest;
     note(
         s,
         program,

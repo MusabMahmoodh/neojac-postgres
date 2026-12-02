@@ -67,6 +67,9 @@ impl Proxy.back(server: any, client: any, cut: threading.Event) {
             if len(data) == 0 or cut.is_set() {
                 break;
             }
+            while self.stalled {
+                time.sleep(0.05);
+            }
             if self.delay > 0.0 {
                 due.put((time.monotonic() + self.delay, data));
             } else {
@@ -104,11 +107,23 @@ impl Proxy.serve(client: any) {
     }
     cut = threading.Event();
     threading.Thread(target=self.back, args=(server, client, cut), daemon=True).start();
+    last = time.monotonic();
     try {
         while True {
             data: bytes = client.recv(1048576);
             if len(data) == 0 {
                 break;
+            }
+            if self.forget_after > 0.0 and time.monotonic() - last > self.forget_after {
+                self.log.append("forgot");
+                cut.set();
+                self.held.append(client);
+                self.held.append(server);
+                return;
+            }
+            last = time.monotonic();
+            while self.stalled {
+                time.sleep(0.05);
             }
             if self.mode == "mute" and b"repeatable read" in data and "muted" not in self.log {
                 self.log.append("muted");

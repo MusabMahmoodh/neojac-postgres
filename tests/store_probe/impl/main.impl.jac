@@ -399,3 +399,93 @@ impl bench(s: dyn Store) {
     timed("one node and its 100 neighbours", 5, wide);
     timed("every row of 20,000", 2, lambda { len(list(s.every())) });
 }
+
+impl idle(schema: str, after: float) {
+    s = PgStore(
+        schema=schema,
+        tls="off",
+        connect_seconds=1.0,
+        silence_seconds=1.2,
+        lock_seconds=0.4,
+        statement_seconds=1.0,
+        idle_seconds=1.0,
+        transaction_seconds=1.5,
+        write_seconds=4.0,
+        reconnect_after_idle_seconds=after,
+    );
+    s.open(Here());
+    s.write(Writing(rows=[nd("a")]));
+    time.sleep(4.0);
+    began = time.monotonic();
+    print("mark", s.mark());
+    sys.stderr.write(f"after 4 s idle, a call took {time.monotonic() - began:.2f} s\n");
+    print("quick" if time.monotonic() - began < 0.8 else "slow");
+}
+
+impl scale(schema: str) {
+    def peak -> str {
+        with open("/proc/self/status") as f {
+            for line in f {
+                if line.startswith("VmHWM") {
+                    return str(int(line.split()[1]) // 1024) + " MB";
+                }
+            }
+        }
+        return "?";
+    }
+    s = PgStore(schema=schema, tls="off", read_seconds=120.0, silence_seconds=60.0);
+    began = time.monotonic();
+    s.open(Here());
+    kinds = s.types();
+    print(f"open and types: {time.monotonic() - began:.1f} s {sorted(kinds.items())}");
+    began = time.monotonic();
+    hub = s.edges("hub");
+    print(
+        f"edges of a node with {len(hub)} edges: {time.monotonic() - began:.1f} s, peak {peak()}"
+    );
+    began = time.monotonic();
+    one = s.of_type("Node");
+    print(f"of_type of {len(one)} rows: {time.monotonic() - began:.1f} s, peak {peak()}");
+    one = [];
+    began = time.monotonic();
+    count = 0;
+    for r in s.every() {
+        count += 1;
+    }
+    print(f"every row, {count}: {time.monotonic() - began:.1f} s, peak {peak()}");
+    began = time.monotonic();
+    c = s.since(s.mark() - 1);
+    print(
+        f"since the last save: {time.monotonic() - began:.2f} s, "
+        f"{len(c.rows) if c is not None else -1} rows",
+    );
+    began = time.monotonic();
+    got = s.rows([f"n{i}" for i in range(0, 1000000, 100)]);
+    print(f"rows of 10,000 ids: {time.monotonic() - began:.2f} s, {len(got)} rows");
+}
+
+impl adds(schema: str, name: str, seconds: float) {
+    s = PgStore(
+        schema=schema,
+        tls=os.environ.get("PROBE_TLS", "off"),
+        ca_file=os.environ.get("PROBE_CA", ""),
+    );
+    s.open(Here());
+    until = time.monotonic() + seconds;
+    saved: list[str] = [];
+    failed = 0;
+    i = 0;
+    while time.monotonic() < until {
+        i += 1;
+        try {
+            s.write(Writing(rows=[nd(f"{name}-{i}")]));
+            saved.append(f"{name}-{i}");
+        } except DataError {
+            failed += 1;
+        }
+    }
+    print(f"saves {len(saved)} failed {failed}");
+    if os.environ.get("PROBE_LIST", "") != "" {
+        print("saved", ",".join(saved));
+    }
+}

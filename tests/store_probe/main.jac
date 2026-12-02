@@ -30,6 +30,9 @@ def swap(s: dyn Store, seconds: float);
 def torn(s: dyn Store, kind: str, seconds: float);
 def live(s: dyn Store, seconds: float);
 def large(s: dyn Store, count: int);
+def idle(schema: str, after: float);
+def scale(schema: str);
+def adds(schema: str, name: str, seconds: float);
 def timed(what: str, count: int, work: Callable[[], any]);
 def bench(s: dyn Store);
 
@@ -44,6 +47,12 @@ with entry {
             attempt("edges", lambda -> int { return len(s.edges("none")); });
         } elif sys.argv[1] == "make" {
             quick();
+        } elif sys.argv[1] == "idle" {
+            idle(sys.argv[2], float(sys.argv[3]));
+        } elif sys.argv[1] == "adds" {
+            adds(sys.argv[2], sys.argv[3], float(sys.argv[4]));
+        } elif sys.argv[1] == "scale" {
+            scale(sys.argv[2]);
         } elif sys.argv[1] == "ahead" {
             s = quick();
             s.write(Writing(rows=[nd("a")]));
@@ -65,7 +74,7 @@ with entry {
         } else {
             contract(opened());
         }
-        if sys.argv[1] not in ["add", "bump", "follow", "swap", "torn"] {
+        if sys.argv[1] not in ["add", "adds", "bump", "follow", "swap", "torn"] {
             print("done");
         }
     } except DataError as e {

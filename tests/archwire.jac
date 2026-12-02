@@ -2,7 +2,7 @@ graph layers {
     layer base { harness; }
     layer fakes { hostile | proxy | mitm; }
     layer parts { store_parts | race_suite | bench_parts; }
-    layer suites { break_suite | check_suite | client_suite | store_suite | app_suite; }
+    layer suites { ops_suite | break_suite | check_suite | client_suite | store_suite | app_suite; }
     layer top { main; }
 }
 
@@ -13,6 +13,12 @@ graph import {
     edge Suites: suites --> top;
 
     harness ++> break_suite { Checks, Work, run }
+    harness ++> ops_suite { Checks, Postgres, Ran, Work, authority, certificate, must, run }
+    proxy ++> ops_suite { Proxy }
+    store_parts ++> ops_suite { StoreSuite }
+    race_suite ++> ops_suite { Job, live, make, name_of, note }
+    store_suite ++> ops_suite { prepared }
+    ops_suite ++> main { ops_tests }
     harness ++> check_suite { Checks, Work, run }
     harness ++> client_suite { Checks, Postgres, Work, authority, certificate, run, shown }
     harness ++> store_parts { Checks, Postgres, Work, run, shown }
