@@ -1,3 +1,5 @@
+import hashlib;
+
 glob OURS: str = "rOprNGfwEbeRWgbNEkqO",
      THEIRS: str = "%hvYDpWUa2RaTCAfuxFIlj)hNlF$k0",
      SALT: str = "W22ZaJ0SNY7soEsUEjb6gQ==",
@@ -71,6 +73,38 @@ test "a first reply that is not SCRAM's is refused" {
     ] {
         s = example();
         assert refused(lambda { s.answer(said.encode("ascii")) }), said;
+    }
+}
+
+test "the channel binding is in the final message, and in what both sides sign" {
+    s = Scram(
+        password="pencil",
+        nonce=OURS,
+        user="user",
+        header="p=tls-server-end-point,,",
+        binding=b"abc",
+    );
+    assert s.first() == b"p=tls-server-end-point,,n=user,r=rOprNGfwEbeRWgbNEkqO";
+    said = s.answer(first_reply()).decode("ascii");
+    assert said.startswith("c=cD10bHMtc2VydmVyLWVuZC1wb2ludCwsYWJj,r="), said;
+    plain = example().answer(first_reply()).decode("ascii");
+    assert plain.split(",p=")[1] != said.split(",p=")[1];
+    assert Scram(password="pencil", nonce=OURS, user="user", header="y,,").answer(
+        first_reply()
+    ).decode("ascii").startswith("c=eSws,");
+}
+
+test "a certificate's hash follows its signature's algorithm" {
+    head = b"\x30\x1a\x30\x03\x02\x01\x01\x30\x0b\x06\x09";
+    rsa256 = head + bytes.fromhex("2a864886f70d01010b") + b"\x03\x02\x00\x00";
+    assert end_point_hash(rsa256) == hashlib.sha256(rsa256).digest();
+    rsa384 = head + bytes.fromhex("2a864886f70d01010c") + b"\x03\x02\x00\x00";
+    assert end_point_hash(rsa384) == hashlib.sha384(rsa384).digest();
+    sha1 = head + bytes.fromhex("2a864886f70d010105") + b"\x03\x02\x00\x00";
+    assert end_point_hash(sha1) == hashlib.sha256(sha1).digest();
+    other = head + bytes.fromhex("2b6570ffffffffff00") + b"\x03\x02\x00\x00";
+    for bad in [other, b"", b"\x30", b"\x31\x00", head, b"\x30\x8f\x00"] {
+        assert end_point_hash(bad) is None, repr(bad);
     }
 }
 

@@ -48,9 +48,11 @@ impl Connection.postinit {
     self.sock = None;
     self.incoming = Incoming();
     self.encoding = "";
+    self.certificate = b"";
     self.state = "";
     self.commit_sent = False;
     self.patience = 0.0;
+    self.used_at = time.monotonic();
 }
 
 impl Connection.close {
@@ -123,6 +125,8 @@ impl Connection.encrypt(until: float) {
     } except ssl.SSLCertVerificationError as e {
         raise Refused(why=f"the server's certificate was refused: {e.verify_message}");
     }
+    der: any = self.sock.getpeercert(True);
+    self.certificate = der if der is not None else b"";
 }
 
 impl Connection.send(data: bytes, until: float) {
@@ -155,6 +159,29 @@ impl Connection.next(until: float) -> tuple[str, bytes] {
     }
 }
 
+impl Connection.mechanism(offered: list[bytes], scram: Scram) -> str {
+    plus = PLUS.encode("ascii") in offered;
+    bound = end_point_hash(self.certificate) if self.address.encrypted else None;
+    if plus and bound is not None and self.address.binding != "disable" {
+        scram.header = "p=tls-server-end-point,,";
+        scram.binding = bound;
+        return PLUS;
+    }
+    if self.address.binding == "require" {
+        raise Refused(
+            why="the address asks for channel binding, and the server or its certificate does not "
+                "offer it",
+        );
+    }
+    if MECHANISM.encode("ascii") not in offered {
+        raise Refused(why="the server does not offer SCRAM-SHA-256");
+    }
+    scram.header = "y,,"
+        if self.address.encrypted and bound is not None and self.address.binding != "disable"
+        else "n,,";
+    return MECHANISM;
+}
+
 impl Connection.login(until: float) {
     self.send(startup(self.address.user, self.address.database), until);
     scram = Scram(
@@ -179,12 +206,11 @@ impl Connection.login(until: float) {
                 raise Refused(why="the server's login steps are out of order");
             }
             if asked == 10 {
-                if MECHANISM.encode("ascii") not in body[4:].split(b"\x00") {
-                    raise Refused(why="the server does not offer SCRAM-SHA-256");
-                }
+                offered = body[4:].split(b"\x00");
+                chosen = self.mechanism(offered, scram);
                 first = scram.first();
                 self.send(
-                    message(b"p", cstring(MECHANISM) + struct.pack("!I", len(first)) + first), until
+                    message(b"p", cstring(chosen) + struct.pack("!I", len(first)) + first), until
                 );
                 step = 11;
             } elif asked == 11 {
@@ -216,8 +242,10 @@ impl Connection.open(until: float) {
     self.close();
     self.incoming = Incoming();
     self.encoding = "";
+    self.certificate = b"";
     self.commit_sent = False;
     self.patience = 0.0;
+    self.used_at = time.monotonic();
     done = False;
     try {
         self.reach(until);
@@ -310,6 +338,7 @@ impl Connection.run(
         if self.encoding != "UTF8" {
             raise Lost(why="the server no longer uses UTF8 with this connection");
         }
+        self.used_at = time.monotonic();
         done = True;
         return out;
     } except TimeoutError {

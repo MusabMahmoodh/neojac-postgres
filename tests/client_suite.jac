@@ -12,6 +12,8 @@ obj ClientSuite {
 
     def postinit;
 
+    def middle(what: str, want: str, url: str, ca: str, strip: bool);
+
     def expect(
         what: str,
         want: str,

@@ -11,7 +11,7 @@ graph import {
     client.errors ++> client.login { Refused }
     client.errors ++> client.connection { Lost, Refused, SqlError }
     client.address ++> client.connection { Address }
-    client.login ++> client.connection { MECHANISM, Scram }
+    client.login ++> client.connection { MECHANISM, PLUS, Scram, end_point_hash }
     client.wire ++> client.connection {
         Incoming,
         Statement,

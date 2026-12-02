@@ -94,7 +94,11 @@ impl PgStore.checked {
         self.transaction_seconds,
         self.write_seconds,
         self.read_seconds,
+        self.reconnect_after_idle_seconds,
     ];
+    if self.on_unknown_kept not in ["refuse", "exit"] {
+        raise DataError(path="the setting on_unknown_kept", problem="must be refuse or exit");
+    }
     if not all([0.01 <= n and n <= 86400.0 for n in limits])
         or self.lock_seconds >= self.statement_seconds
         or self.statement_seconds >= self.silence_seconds
@@ -252,6 +256,9 @@ impl PgStore.connected(until: float) -> Connection {
     c = self.conn;
     if c is None {
         raise failed_with("the store is not open");
+    }
+    if c.state == "I" and time.monotonic() - c.used_at > self.reconnect_after_idle_seconds {
+        c.close();
     }
     if c.state != "I" {
         c.open(min(until, time.monotonic() + self.connect_seconds));
@@ -439,7 +446,8 @@ impl PgStore.since(mark: int) -> Changed | None {
     if len(got[0].rows) != 1 {
         raise failed_with("the store's meta table is empty");
     }
-    if mark < number(got[0].rows[0][0]) - KEPT_GONE {
+    now_at = number(got[0].rows[0][0]);
+    if mark < now_at - KEPT_GONE or mark > now_at {
         return None;
     }
     return Changed(rows=[row_of(r) for r in got[1].rows], gone=[r[0] for r in got[2].rows]);
@@ -814,6 +822,15 @@ impl PgStore.settled {
                 self.stopped = True;
             }
         }
+    }
+    if self.stopped and self.on_unknown_kept == "exit" {
+        sys.stderr.write(
+            "pgstore: a save that this instance reported as failed was kept, or may have been, so "
+            "the graph in its memory can't be trusted: ending the program so that it starts "
+            "again\n",
+        );
+        sys.stderr.flush();
+        os._exit(75);
     }
     if self.stopped {
         raise failed_with(

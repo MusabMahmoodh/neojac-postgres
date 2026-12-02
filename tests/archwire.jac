@@ -1,6 +1,6 @@
 graph layers {
     layer base { harness; }
-    layer fakes { hostile | proxy; }
+    layer fakes { hostile | proxy | mitm; }
     layer parts { store_parts | race_suite | bench_parts; }
     layer suites { break_suite | check_suite | client_suite | store_suite | app_suite; }
     layer top { main; }
@@ -22,6 +22,7 @@ graph import {
     harness ++> app_suite { Checks, Postgres, Work, run, shown }
     harness ++> main { Checks, Work, free, needed, run }
     hostile ++> client_suite { Hostile }
+    mitm ++> client_suite { Middle }
     proxy ++> client_suite | store_parts | race_suite | bench_parts | app_suite { Proxy }
     bench_parts ++> store_suite { bench_store }
     bench_parts ++> app_suite { middle }

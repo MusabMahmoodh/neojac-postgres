@@ -166,7 +166,6 @@ impl contract(s: dyn Store) {
     print("marks", s.mark() - at);
     changes(s, "just known", s.mark() - 4096);
     changes(s, "too far back", s.mark() - 4097);
-    print("ahead", s.since(s.mark() + 5) is None);
 }
 
 impl quick -> dyn Store {

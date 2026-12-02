@@ -54,6 +54,34 @@ impl ClientSuite.expect(
     }
 }
 
+impl ClientSuite.middle(what: str, want: str, url: str, ca: str, strip: bool) {
+    for program in self.programs {
+        m = Middle(
+            port=self.port + 1,
+            server_port=self.port,
+            cert=self.w.at("middle.crt"),
+            key=self.w.at("middle.key"),
+            strip=strip,
+        );
+        m.start();
+        got = run([program, "none"], env={"PROBE_URL": url, "PROBE_CA": ca}, limit=20.0);
+        m.stop();
+        proved = "in the middle" in m.log and (not strip or "stripped" in m.log);
+        ok = want in got.out
+            and got.out.endswith("in time\n")
+            and proved
+            and self.pg.password not in got.out + got.err;
+        if want.startswith("refused: the server") {
+            ok = ok and "channel binding" in got.out;
+        }
+        self.checks.note(
+            ok,
+            f"{what} ({os.path.basename(program)[:12]})",
+            shown(f"{got.out} {m.log}", self.pg.password),
+        );
+    }
+}
+
 impl client_tests(w: Work, checks: Checks, port: int) {
     s = ClientSuite(w=w, checks=checks, port=port);
     w.library("pgclient");
@@ -68,6 +96,7 @@ impl client_tests(w: Work, checks: Checks, port: int) {
     }
     certificate(w, "good", "DNS:localhost,IP:127.0.0.1");
     certificate(w, "wronghost", "DNS:db.example.org");
+    certificate(w, "middle", "DNS:localhost,IP:127.0.0.1");
     certificate(
         w,
         "expired",
@@ -122,6 +151,45 @@ impl client_tests(w: Work, checks: Checks, port: int) {
             pg.url("no-such-host.invalid"),
             ca,
         );
+        s.expect(
+            "channel binding asked for", "open\n", "none", url + "?channel_binding=require", ca
+        );
+        s.expect(
+            "an address as Neon gives it",
+            "open\n",
+            "none",
+            url + "?sslmode=require&channel_binding=require",
+            ca,
+        );
+        middle = pg.url("localhost", port + 1);
+        for (what, end, strip, want) in [
+            (
+                "a server in the middle is found out",
+                "",
+                False,
+                "refused: the server refused the login: ",
+            ),
+            (
+                "a server in the middle that hides channel binding is found out",
+                "",
+                True,
+                "refused: the server refused the login: ",
+            ),
+            (
+                "channel binding asked for, and hidden by a server in the middle",
+                "?channel_binding=require",
+                True,
+                "refused: the address asks for channel binding",
+            ),
+            (
+                "a server in the middle passes without channel binding (the test's own control)",
+                "?channel_binding=disable",
+                False,
+                "open\n",
+            ),
+        ] {
+            s.middle(what, want, middle + end, ca, strip);
+        }
         for name in ["wronghost", "expired"] {
             pg.use(name);
             pg.reload();

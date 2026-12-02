@@ -37,6 +37,7 @@ def starts(s: StoreSuite, program: str);
 
 def token_kept(s: StoreSuite, program: str);
 
+def ahead(s: StoreSuite, program: str);
 def frozen_read(s: StoreSuite, program: str);
 def waits_to_start(s: StoreSuite, program: str);
 def races(s: StoreSuite);

@@ -1,5 +1,7 @@
+import os;
 import secrets;
 import struct;
+import sys;
 import time;
 import from common.contract { DataError, Host, Secret }
 import from store.contract { Changed, Row, Store, StoreConflict, Writing }
@@ -44,7 +46,9 @@ obj PgStore(Store) {
         idle_seconds: float = 5.0,
         transaction_seconds: float = 10.0,
         write_seconds: float = 30.0,
-        read_seconds: float = 30.0;
+        read_seconds: float = 30.0,
+        on_unknown_kept: str = "refuse",
+        reconnect_after_idle_seconds: float = 240.0;
 
     has address: Address | None postinit,
         conn: Connection | None postinit,

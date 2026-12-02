@@ -23,8 +23,10 @@ obj Connection {
         sock: any postinit,
         incoming: Incoming postinit,
         encoding: str postinit,
+        certificate: bytes postinit,
         state: str postinit,
-        commit_sent: bool postinit;
+        commit_sent: bool postinit,
+        used_at: float postinit;
 
     def postinit;
     def open(until: float);
@@ -34,6 +36,7 @@ obj Connection {
 
     def reach(until: float);
     def encrypt(until: float);
+    def mechanism(offered: list[bytes], scram: Scram) -> str;
     def login(until: float);
     def allow(until: float);
     def send(data: bytes, until: float);

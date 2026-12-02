@@ -28,7 +28,8 @@ obj Address {
         user: str,
         password: str,
         database: str,
-        encrypted: bool;
+        encrypted: bool,
+        binding: str = "prefer";
 
     def __str__ -> str;
     def __repr__ -> str;
@@ -36,5 +37,7 @@ obj Address {
 
 def plain(part: str, what: str) -> str;
 def host_port(text: str) -> tuple[str, int];
-def ssl_wanted(query: str, tls: str) -> bool;
+def asked(query: str) -> dict[str, str];
+def ssl_wanted(mode: str, tls: str) -> bool;
+def binding_wanted(mode: str, encrypted: bool) -> str;
 def parse_address(url: str, tls: str) -> Address;

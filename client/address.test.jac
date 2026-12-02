@@ -61,7 +61,16 @@ test "an address that can't be used is refused, and no part of it is shown" {
         assert why != "", url;
         assert "s3cretpw" not in why, f"{url}: {why}";
     }
-    assert "channel_binding" in why_not("postgres://u:p@h/d?channel_binding=require");
+    assert "channel_binding" in why_not("postgres://u:p@h/d?channel_binding=sometimes");
+    assert "channel_binding" in why_not("postgres://u:p@h/d?channel_binding=require", "off");
+    for (end, binding) in [
+        ("", "prefer"),
+        ("?channel_binding=require", "require"),
+        ("?sslmode=require&channel_binding=require", "require"),
+        ("?channel_binding=disable", "disable"),
+    ] {
+        assert parse_address("postgres://u:p@h/d" + end, "verify").binding == binding, end;
+    }
     assert "s3cretpw" not in f"{parse_address('postgres://u:s3cretpw@h/d', 'verify')!r}";
 }
 
@@ -86,6 +95,8 @@ test "TLS is never less than the address or the setting asks for" {
         ("?sslmode=allow", "off"),
         ("?sslmode=", "off"),
         ("?sslmode=disable&sslmode=disable", "off"),
+        ("?channel_binding=prefer&channel_binding=prefer", "verify"),
+        ("?channel_binding=", "verify"),
         ("", "on"),
     ] {
         assert why_not("postgres://u:p@h/d" + end, tls) != "", f"{end} {tls}";

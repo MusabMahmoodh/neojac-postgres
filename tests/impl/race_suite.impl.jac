@@ -214,6 +214,19 @@ impl waits_to_start(s: StoreSuite, program: str) {
     );
 }
 
+impl ahead(s: StoreSuite, program: str) {
+    schema = f"ahead_{name_of(program)}{s.tag}";
+    make(s, program, schema);
+    got = Job(s=s, program=program, args=["ahead", schema], port=s.front).start().result();
+    note(
+        s,
+        program,
+        got.out == "ahead True False\ndone\n",
+        "a store behind its reader (a restore, a failover) makes it read all again",
+        got.out + got.err,
+    );
+}
+
 impl races(s: StoreSuite) {
     for program in s.programs {
         in_order(s, program);
@@ -223,6 +236,7 @@ impl races(s: StoreSuite) {
         token_kept(s, program);
         frozen_read(s, program);
         waits_to_start(s, program);
+        ahead(s, program);
     }
 }
 

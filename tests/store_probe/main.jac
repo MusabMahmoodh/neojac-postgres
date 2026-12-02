@@ -44,6 +44,10 @@ with entry {
             attempt("edges", lambda -> int { return len(s.edges("none")); });
         } elif sys.argv[1] == "make" {
             quick();
+        } elif sys.argv[1] == "ahead" {
+            s = quick();
+            s.write(Writing(rows=[nd("a")]));
+            print("ahead", s.since(s.mark() + 1) is None, s.since(s.mark()) is None);
         } elif sys.argv[1] == "add" {
             add(quick(), sys.argv[3], int(sys.argv[4]));
         } elif sys.argv[1] == "bump" {

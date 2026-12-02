@@ -66,23 +66,30 @@ impl host_port(text: str) -> tuple[str, int] {
     return (host, int(port));
 }
 
-impl ssl_wanted(query: str, tls: str) -> bool {
-    mode = "";
+impl asked(query: str) -> dict[str, str] {
+    out: dict[str, str] = {};
     for part in query.split("&") if query != "" else [] {
         (name, _eq, value) = part.partition("=");
-        if name != "sslmode" {
+        if name not in ["sslmode", "channel_binding"] {
             said = f"the parameter {name}" if name in KNOWN else "a parameter";
             raise Refused(why=f"the address has {said}, which pgstore does not support");
         }
-        if mode != "" {
-            raise Refused(why="the address has sslmode twice");
+        if name in out {
+            raise Refused(why=f"the address has {name} twice");
         }
-        if value not in ["disable", "require", "verify-ca", "verify-full"] {
-            raise Refused(
-                why="the address's sslmode must be verify-full, verify-ca, require or disable"
-            );
+        if value == "" {
+            raise Refused(why=f"the address's {name} is empty");
         }
-        mode = value;
+        out[name] = value;
+    }
+    return out;
+}
+
+impl ssl_wanted(mode: str, tls: str) -> bool {
+    if mode not in ["", "disable", "require", "verify-ca", "verify-full"] {
+        raise Refused(
+            why="the address's sslmode must be verify-full, verify-ca, require or disable"
+        );
     }
     if tls not in ["verify", "off"] {
         raise Refused(why="the setting tls must be verify or off");
@@ -97,6 +104,16 @@ impl ssl_wanted(query: str, tls: str) -> bool {
         raise Refused(why="the setting tls is off, and the address's sslmode asks for TLS");
     }
     return tls == "verify";
+}
+
+impl binding_wanted(mode: str, encrypted: bool) -> str {
+    if mode not in ["", "disable", "prefer", "require"] {
+        raise Refused(why="the address's channel_binding must be require, prefer or disable");
+    }
+    if mode == "require" and not encrypted {
+        raise Refused(why="the address's channel_binding=require needs TLS");
+    }
+    return mode if mode != "" else "prefer";
 }
 
 impl parse_address(url: str, tls: str) -> Address {
@@ -128,6 +145,8 @@ impl parse_address(url: str, tls: str) -> Address {
         );
     }
     (host, port) = host_port(where);
+    rules = asked(query);
+    encrypted = ssl_wanted(rules.get("sslmode", ""), tls);
     name = plain(user, "user");
     database = plain(path, "database");
     return Address(
@@ -136,6 +155,7 @@ impl parse_address(url: str, tls: str) -> Address {
         user=name,
         password=plain(password, "password"),
         database=database if database != "" else name,
-        encrypted=ssl_wanted(query, tls),
+        encrypted=encrypted,
+        binding=binding_wanted(rules.get("channel_binding", ""), encrypted),
     );
 }
