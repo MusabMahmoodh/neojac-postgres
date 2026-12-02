@@ -1,10 +1,10 @@
 import os;
 import sys;
 import time;
-import from pgclient.client.address { parse_address }
-import from pgclient.client.connection { Connection }
-import from pgclient.client.errors { Lost, Refused, SqlError }
-import from pgclient.client.wire { Statement, bigints, text, texts }
+import from pgclient.address { parse_address }
+import from pgclient.connection { Connection }
+import from pgclient.errors { Lost, Refused, SqlError }
+import from pgclient.wire { Statement, bigints, text, texts }
 
 def soon -> float;
 def one(c: Connection, s: Statement) -> str;

@@ -1,0 +1,6 @@
+[project]
+name = "filesprobe"
+
+[packages]
+pgfileslib = { path = "../pgfileslib" }
+localfileslib = { path = "../localfileslib" }

@@ -5,13 +5,28 @@ with entry {
     asked = sys.argv[1:];
     if len(asked) == 0
         or not all([
-            a in ["check", "client", "store", "app", "breaks", "bench", "appbench", "load", "ops"]
+            a in [
+                "check",
+                "client",
+                "store",
+                "app",
+                "breaks",
+                "bench",
+                "appbench",
+                "load",
+                "ops",
+                "limits",
+                "schedule",
+                "auth",
+                "files",
+                "place",
+            ]
             for a in asked
         ])
     {
         sys.stderr.write(
             "usage: neojac run pgstoretests -- check | client | store | app | breaks | bench | "
-            "appbench | load | ops ...\n",
+            "appbench | load | ops | limits | schedule | auth | files | place ...\n",
         );
         sys.exit(2);
     }
@@ -31,9 +46,9 @@ with entry {
         os.environ["NEOJAC_CACHE_DIR"] = w.at("cache");
     }
     port = int(os.environ.get("PORT", "55900"));
-    for p in range(port, port + 30) {
+    for p in range(port, port + 34) {
         if not free(p) {
-            sys.stderr.write(f"port {p} is taken: set PORT to the first of 30 free ones\n");
+            sys.stderr.write(f"port {p} is taken: set PORT to the first of 34 free ones\n");
             sys.exit(2);
         }
     }
@@ -52,6 +67,21 @@ with entry {
     }
     if "store" in asked {
         store_tests(w, checks, port + 10);
+    }
+    if "limits" in asked {
+        limits_tests(w, checks, port + 28);
+    }
+    if "schedule" in asked {
+        schedule_tests(w, checks, port + 29);
+    }
+    if "auth" in asked {
+        auth_tests(w, checks, port + 25);
+    }
+    if "files" in asked {
+        files_tests(w, checks, port + 24);
+    }
+    if "place" in asked {
+        place_tests(w, checks, port + 30);
     }
     if "bench" in asked {
         store_bench(w, checks, port + 10);

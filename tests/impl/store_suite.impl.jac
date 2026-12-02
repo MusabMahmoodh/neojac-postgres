@@ -1,5 +1,5 @@
 impl shipped(w: Work) -> str {
-    os.makedirs(w.at("hello"));
+    os.makedirs(w.at("hello"), exist_ok=True);
     with open(os.path.join(w.at("hello"), "main.jac"), "w") as f {
         f.write("with entry {\n    print(1);\n}\n");
     }

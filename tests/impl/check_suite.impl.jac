@@ -21,8 +21,22 @@ impl check_tests(w: Work, checks: Checks) {
     checks.note(len(dashes) == 0, "no file has an em-dash", str(dashes));
     passes(w, checks, "fmt", ["fmt", "--fix", "--check", "."], w.repo);
     passes(w, checks, "arch", ["arch"], w.repo);
+    passes(w, checks, "arch of pgclient", ["arch"], os.path.join(w.repo, "pgclient"));
+    passes(w, checks, "arch of pglimits", ["arch"], os.path.join(w.repo, "pglimits"));
+    passes(w, checks, "arch of pgschedule", ["arch"], os.path.join(w.repo, "pgschedule"));
+    passes(w, checks, "arch of pgauth", ["arch"], os.path.join(w.repo, "pgauth"));
+    passes(w, checks, "arch of pgfiles", ["arch"], os.path.join(w.repo, "pgfiles"));
     for f in files {
-        ours = f == "store.jac" or (f.startswith("client/") and "/impl/" not in f);
+        ours = f == "store.jac"
+            or (
+                (
+                    f.startswith("pgclient/")
+                    or f.startswith("pglimits/")
+                    or f.startswith("pgschedule/")
+                    or f.startswith("pgauth/")
+                )
+                and "/impl/" not in f
+            );
         if ours and f.endswith(".jac") and not f.endswith(".test.jac") {
             passes(w, checks, f"check {f}", ["check", f], w.repo);
             if f.replace(".jac", ".test.jac") in files {

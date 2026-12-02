@@ -16,9 +16,9 @@ obj Break {
         edits: list[Edit];
 }
 
-glob CONNECTION: str = "client/impl/connection.impl.jac",
-     LOGIN: str = "client/impl/login.impl.jac",
-     WIRE: str = "client/impl/wire.impl.jac",
+glob CONNECTION: str = "pgclient/impl/connection.impl.jac",
+     LOGIN: str = "pgclient/impl/login.impl.jac",
+     WIRE: str = "pgclient/impl/wire.impl.jac",
      STORE: str = "impl/store.impl.jac",
      HELLO: str = "    self.allow(until);\n    self.sock.sendall(ssl_request());",
      AFTER: str = "                self.stopped = True;\n            }\n        }\n    }\n",

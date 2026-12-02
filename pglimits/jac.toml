@@ -1,0 +1,13 @@
+[project]
+name = "pglimits"
+kind = "plugin"
+version = "0.1.0"
+neojac = "0.5.8"
+
+[plugin]
+fills = "limits"
+interface_ver = 1
+class = "pglimits.limits.PgLimits"
+
+[packages]
+pgclient = { path = "../pgclient" }

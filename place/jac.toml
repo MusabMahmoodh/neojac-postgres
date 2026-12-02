@@ -1,0 +1,21 @@
+[project]
+name = "pgplace"
+kind = "place"
+
+[packages]
+pgstore = { path = ".." }
+pglimits = { path = "../pglimits" }
+pgschedule = { path = "../pgschedule" }
+pgauth = { path = "../pgauth" }
+pgfiles = { path = "../pgfiles" }
+
+[provides]
+store = "pgstore"
+auth = "pgauth"
+limits = "pglimits"
+schedule = "pgschedule"
+files = "pgfiles"
+jobs = "process_jobs"
+mail = "smtp"
+llm = "anthropic"
+transport = "http"

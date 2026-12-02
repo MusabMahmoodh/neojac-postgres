@@ -6,6 +6,7 @@ glob PROTOCOL: int = 196608,
      BIGINT: int = 20,
      TEXTS: int = 1009,
      BIGINTS: int = 1016,
+     BYTEA: int = 17,
      MOST: int = 1073741823,
      MOST_OTHER: int = 1048576,
      MOST_LOGIN: int = 65536;
@@ -37,6 +38,8 @@ def ssl_request -> bytes;
 def startup(user: str, database: str) -> bytes;
 def text(s: str) -> Param;
 def bigint(n: int) -> Param;
+def bytea(data: bytes) -> Param;
+def unhexed(said: str) -> bytes;
 def array(type_id: int, of: int, items: list[bytes]) -> Param;
 def texts(items: list[str]) -> Param;
 def bigints(items: list[int]) -> Param;

@@ -105,3 +105,10 @@ test "lists are sent as Postgres's binary arrays" {
             + b"\x00\x00\x00\x02ab\x00\x00\x00\x00";
     assert bigints([-1]).value[-12:] == b"\x00\x00\x00\x08" + b"\xff" * 8;
 }
+
+test "bytes go as they are, and come back from Postgres's hex" {
+    p = bytea(b"\x00\xffab");
+    assert (p.type_id, p.value) == (17, b"\x00\xffab");
+    assert unhexed("\\x00ff6162") == b"\x00\xffab";
+    assert unhexed("\\x") == b"";
+}

@@ -151,9 +151,11 @@ each message means.
 
 ## What it does not do
 
-It shares the graph only. Accounts, rate limits, files and scheduled functions each have a plugin of
-their own in neojac, and the ones neojac ships keep their data on one machine or in one process. So an
-app that runs on several machines needs shared plugins for those too, sign-in included.
+pgstore shares the graph only. Accounts, rate limits, files and scheduled functions each have a plugin
+of their own in neojac, and the ones neojac ships keep their data on one machine or in one process. This
+repository has shared ones for those too, not released yet: `pgauth`, `pglimits`, `pgschedule` and
+`pgfiles`, and a place, `place/`, that provides them all with pgstore. [The other plugins, and a
+place](docs/plugins.md) says what each does and what has been tested.
 
 It does not cover a failover to a server that had not received a save.
 
@@ -230,7 +232,7 @@ cpython apps was not measured in a way to rely on.
 <summary><b>How to run the Jac test suites</b></summary>
 
 The tests are in Jac, in `tests/`. They need `openssl` 3.5, `git` and a Postgres's programs, and start
-servers of their own on 127.0.0.1, on the 30 ports from `PORT` (55900).
+servers of their own on 127.0.0.1, on the 34 ports from `PORT` (55900).
 
 ```sh
 cd tests
@@ -245,6 +247,8 @@ WORK=/tmp/pgstore-1 neojac run pgstoretests -- check client store
 | `app` | Installs the plugin from `GIT` (this repository unless set) at the commit `REV`, and runs apps |
 | `breaks` | Takes out each safeguard in a copy. It takes about an hour |
 | `bench`, `appbench` | Speed and memory. `appbench` needs `REV`, as `app` does |
+| `limits`, `schedule`, `auth`, `files` | `pglimits`, `pgschedule`, `pgauth` and `pgfiles`, each against neojac's standard plugin, with real servers |
+| `place` | An app built for `place/`, as two instances, against the same app on the standard plugins |
 
 `WORK` must not exist yet. The tests leave it there, and it holds that run's passwords and keys,
 readable by you alone. Delete it when you are done. If a run is stopped halfway, its Postgres may still

@@ -2,7 +2,19 @@ graph layers {
     layer base { harness; }
     layer fakes { hostile | proxy | mitm; }
     layer parts { store_parts | race_suite | bench_parts; }
-    layer suites { ops_suite | break_suite | check_suite | client_suite | store_suite | app_suite; }
+    layer suites {
+        ops_suite
+            | break_suite
+            | check_suite
+            | client_suite
+            | store_suite
+            | app_suite
+            | limits_suite
+            | schedule_suite
+            | auth_suite
+            | files_suite
+            | place_suite;
+    }
     layer top { main; }
 }
 
@@ -27,6 +39,19 @@ graph import {
     harness ++> store_suite { Checks, Work, authority, certificate, free, run }
     harness ++> app_suite { Checks, Postgres, Work, run, shown }
     harness ++> main { Checks, Work, free, needed, run }
+    harness ++> limits_suite { Checks, Postgres, Work, run, write_file }
+    store_suite ++> limits_suite { shipped }
+    limits_suite ++> main { limits_tests }
+    harness ++> schedule_suite { Checks, Postgres, Work, run, write_file }
+    schedule_suite ++> main { schedule_tests }
+    harness ++> auth_suite { Checks, Postgres, Work, run, write_file }
+    auth_suite ++> main { auth_tests }
+    harness ++> files_suite { Checks, Postgres, Work, run, write_file }
+    store_suite ++> files_suite { shipped }
+    files_suite ++> main { files_tests }
+    harness ++> place_suite { Checks, Postgres, Work, run, write_file }
+    auth_suite ++> place_suite { Server }
+    place_suite ++> main { place_tests }
     hostile ++> client_suite { Hostile }
     mitm ++> client_suite { Middle }
     proxy ++> client_suite | store_parts | race_suite | bench_parts | app_suite { Proxy }

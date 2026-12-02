@@ -1,0 +1,5 @@
+[project]
+name = "scheduleprobe"
+
+[packages]
+pgschedulelib = { path = "../pgschedulelib" }

@@ -79,16 +79,24 @@ impl Work.at(name: str) -> str {
 }
 
 impl Work.library(name: str) {
-    os.makedirs(self.at(name));
-    for part in ["client", "impl"] {
-        shutil.copytree(os.path.join(self.repo, part), os.path.join(self.at(name), part));
+    if not os.path.exists(self.at("pgclient")) {
+        shutil.copytree(os.path.join(self.repo, "pgclient"), self.at("pgclient"));
     }
+    if name == "pgclient" {
+        return;
+    }
+    os.makedirs(self.at(name));
+    shutil.copytree(os.path.join(self.repo, "impl"), os.path.join(self.at(name), "impl"));
     for part in ["store.jac", "archwire.jac"] {
         shutil.copy(os.path.join(self.repo, part), os.path.join(self.at(name), part));
     }
     write_file(
         os.path.join(self.at(name), "jac.toml"),
-        f"[project]\nname = \"{name}\"\nkind = \"library\"\n",
+        f"[project]\n"
+        f"name = \"{name}\"\n"
+        f"kind = \"library\"\n\n"
+        f"[packages]\n"
+        f"pgclient = {{ path = \"../pgclient\" }}\n",
     );
 }
 

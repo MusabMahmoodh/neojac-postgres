@@ -1,0 +1,13 @@
+[project]
+name = "pgfiles"
+kind = "plugin"
+version = "0.1.0"
+neojac = "0.5.8"
+
+[plugin]
+fills = "files"
+interface_ver = 2
+class = "pgfiles.files.PgFiles"
+
+[packages]
+pgclient = { path = "../pgclient" }
