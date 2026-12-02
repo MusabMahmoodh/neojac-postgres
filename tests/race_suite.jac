@@ -9,6 +9,7 @@ obj Job {
         args: list[str],
         port: int,
         url: str = "",
+        limit: float = 120.0,
         got: Ran | None postinit,
         thread: any postinit;
 

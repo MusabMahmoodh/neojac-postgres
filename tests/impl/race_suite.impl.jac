@@ -8,7 +8,7 @@ impl Job.work {
     if self.url != "" {
         env["DATABASE_URL"] = self.url;
     }
-    self.got = run([self.program] + self.args, env=env, limit=120.0);
+    self.got = run([self.program] + self.args, env=env, limit=self.limit);
 }
 
 impl Job.start -> Job {
@@ -17,7 +17,7 @@ impl Job.start -> Job {
 }
 
 impl Job.result -> Ran {
-    self.thread.join(130.0);
+    self.thread.join(self.limit + 10.0);
     got = self.got;
     return got if got is not None else Ran(code=-1, out="", err="no result", took=0.0);
 }

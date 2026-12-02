@@ -324,11 +324,18 @@ impl long_writers(s: StoreSuite, program: str) {
             program=program,
             args=["follow", schema, "999999999", str(float(seconds) + 30.0)],
             port=s.port,
+            limit=float(seconds) + 120.0,
         ).start()
         for _ in range(2)
     ];
     writers = [
-        Job(s=s, program=program, args=["adds", schema, f"w{k}", seconds], port=s.port).start()
+        Job(
+            s=s,
+            program=program,
+            args=["adds", schema, f"w{k}", seconds],
+            port=s.port,
+            limit=float(seconds) + 120.0,
+        ).start()
         for k in range(8)
     ];
     saves = sum([
