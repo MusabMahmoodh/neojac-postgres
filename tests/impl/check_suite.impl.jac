@@ -21,8 +21,9 @@ impl check_tests(w: Work, checks: Checks) {
     checks.note(len(dashes) == 0, "no file has an em-dash", str(dashes));
     passes(w, checks, "fmt", ["fmt", "--fix", "--check", "."], w.repo);
     passes(w, checks, "arch", ["arch"], w.repo);
+    passes(w, checks, "arch of pgclient", ["arch"], os.path.join(w.repo, "pgclient"));
     for f in files {
-        ours = f == "store.jac" or (f.startswith("client/") and "/impl/" not in f);
+        ours = f == "store.jac" or (f.startswith("pgclient/") and "/impl/" not in f);
         if ours and f.endswith(".jac") and not f.endswith(".test.jac") {
             passes(w, checks, f"check {f}", ["check", f], w.repo);
             if f.replace(".jac", ".test.jac") in files {

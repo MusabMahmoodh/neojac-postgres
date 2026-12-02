@@ -47,7 +47,7 @@ impl safeguards -> list[Break] {
             want="a made-up server: large-login",
             edits=[
                 Edit(
-                    path="client/wire.jac",
+                    path="pgclient/wire.jac",
                     old="MOST_LOGIN: int = 65536",
                     new="MOST_LOGIN: int = 99999999",
                 ),

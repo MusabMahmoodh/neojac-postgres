@@ -4,6 +4,10 @@ import struct;
 import sys;
 import time;
 import from common.contract { DataError, Host, Secret }
+import from pgclient.address { Address, parse_address }
+import from pgclient.connection { Connection, Result }
+import from pgclient.errors { Lost, Refused, SqlError }
+import from pgclient.wire { Param, Statement, bigint, bigints, text, texts }
 import from store.contract { Changed, Row, Store, StoreConflict, Writing }
 
 glob LAYOUT: int = 1,

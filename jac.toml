@@ -3,9 +3,12 @@ name = "pgstore"
 kind = "plugin"
 version = "0.1.0"
 neojac = "0.5.8"
-exclude = ["tests/*"]
+exclude = ["tests/*", "pgclient/*"]
 
 [plugin]
 fills = "store"
 interface_ver = 1
 class = "pgstore.store.PgStore"
+
+[packages]
+pgclient = { path = "pgclient" }
