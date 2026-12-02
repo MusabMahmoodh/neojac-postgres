@@ -31,7 +31,9 @@ impl data_of(reply: str) -> any {
 impl place_story(a: Server, b: Server) -> list[str] {
     out: list[str] = [];
     signed = a.ask(
-        "POST", "/__jac/auth/register", {"username": "alice", "email": "", "password": "correct horse"}
+        "POST",
+        "/__jac/auth/register",
+        {"username": "alice", "email": "", "password": "correct horse"},
     );
     out.append(signed);
     got: any = data_of(signed);
@@ -72,7 +74,11 @@ impl place_tests(w: Work, checks: Checks, port: int) {
         a.start(w.at("place_a"));
         b.start(w.at("place_b"));
         theirs = place_story(a, b);
-        diff = [f"{mine[k][:140]} | {theirs[k][:140]}" for k in range(len(mine)) if mine[k] != theirs[k]];
+        diff = [
+            f"{mine[k][:140]} | {theirs[k][:140]}"
+            for k in range(len(mine))
+            if mine[k] != theirs[k]
+        ];
         checks.note(
             len(diff) == 0 and len(mine) == len(theirs) and len(mine) == 10,
             "the place: two instances answer as one instance on the standard plugins, call by call",
@@ -80,20 +86,27 @@ impl place_tests(w: Work, checks: Checks, port: int) {
         );
         checks.note(
             mine[5].endswith("hello file") and mine[9] == "429",
-            "the place: a file made on one instance is read on the other, and a limit of 3 is counted across both",
+            "the place: a file made on one instance is read on the other, and a limit of 3 is "
+            "counted across both",
             str(theirs[5:]),
         );
         time.sleep(max(0.0, 17.0 - (time.time() - began)));
         shared = data_of(call(a, "ticks", {}));
         checks.note(
-            isinstance(alone, int) and isinstance(shared, int) and 3 <= shared and shared <= 6 and abs(shared - alone) <= 1,
+            isinstance(alone, int)
+                and isinstance(shared, int)
+                and 3 <= shared
+                and shared <= 6
+                and abs(shared - alone) <= 1,
             "the place: a scheduled function runs once a turn across two instances, as on one",
             f"one instance: {alone}, two on the place: {shared}",
         );
         a.stop();
         b.stop();
         a.start(w.at("place_a2"));
-        again = a.ask("POST", "/__jac/auth/login", {"username": "alice", "password": "correct horse"});
+        again = a.ask(
+            "POST", "/__jac/auth/login", {"username": "alice", "password": "correct horse"}
+        );
         got: any = data_of(again);
         token = str(got.get("token", "")) if isinstance(got, dict) else "";
         notes = data_of(call(a, "my_notes", {}, token));

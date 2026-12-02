@@ -394,7 +394,7 @@ impl safeguards -> list[Break] {
             name="pgfiles reads pieces in their order",
             suite="files",
             part="",
-            want="pgfiles answers as local_files does",
+            want="a file begun in one process, written by a second and read by a third",
             edits=[
                 Edit(
                     path="pgfiles/impl/files.impl.jac",
