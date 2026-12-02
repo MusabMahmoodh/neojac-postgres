@@ -61,6 +61,13 @@ impl Proxy.back(server: any, client: any, cut: threading.Event) {
     try {
         while True {
             data: bytes = server.recv(65536);
+            if self.mode == "pooler" {
+                ready_at = data.rfind(b"Z\x00\x00\x00\x05");
+                if ready_at >= 0 and ready_at + 5 < len(data) {
+                    self.ready = True;
+                    self.idle = data[ready_at + 5:ready_at + 6] == b"I";
+                }
+            }
             if len(data) > 0 and cut.is_set() {
                 self.log.append("dropped" if b"COMMIT\x00" in data else "dropped another answer");
             }
@@ -108,11 +115,39 @@ impl Proxy.serve(client: any) {
     cut = threading.Event();
     threading.Thread(target=self.back, args=(server, client, cut), daemon=True).start();
     last = time.monotonic();
+    pending = b"";
     try {
         while True {
             data: bytes = client.recv(1048576);
             if len(data) == 0 {
                 break;
+            }
+            if self.mode == "pooler" and self.ready {
+                pending += data;
+                sent = b"";
+                idle = self.idle;
+                dropping = False;
+                while len(pending) >= 5 {
+                    size = int.from_bytes(pending[1:5], "big");
+                    if len(pending) < 1 + size {
+                        break;
+                    }
+                    message = pending[:1 + size];
+                    pending = pending[1 + size:];
+                    if dropping {
+                        self.log.append("dropped after a Sync");
+                        continue;
+                    }
+                    sent += message;
+                    if message[:1] == b"S" and idle {
+                        self.log.append("pooled");
+                        dropping = True;
+                    }
+                }
+                if len(sent) > 0 {
+                    server.sendall(sent);
+                }
+                continue;
             }
             if self.forget_after > 0.0 and time.monotonic() - last > self.forget_after {
                 self.log.append("forgot");

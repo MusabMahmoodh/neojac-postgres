@@ -74,6 +74,20 @@ test "an address that can't be used is refused, and no part of it is shown" {
     assert "s3cretpw" not in f"{parse_address('postgres://u:s3cretpw@h/d', 'verify')!r}";
 }
 
+test "pgbouncer=true says a transaction pooler is in the way" {
+    for (end, pooled) in [
+        ("", False),
+        ("?pgbouncer=true", True),
+        ("?pgbouncer=false", False),
+        ("?sslmode=require&pgbouncer=true", True),
+    ] {
+        assert parse_address("postgres://u:p@h/d" + end, "verify").pooled == pooled, end;
+    }
+    for end in ["?pgbouncer=yes", "?pgbouncer=", "?pgbouncer=true&pgbouncer=true"] {
+        assert "pgbouncer" in why_not("postgres://u:p@h/d" + end), end;
+    }
+}
+
 test "TLS is never less than the address or the setting asks for" {
     for (mode, tls, encrypted) in [
         ("", "verify", True),

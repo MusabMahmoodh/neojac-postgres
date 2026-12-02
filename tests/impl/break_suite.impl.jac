@@ -1,6 +1,19 @@
 impl safeguards -> list[Break] {
     return [
         Break(
+            name="through a transaction pooler, a statement is sent alone outside a transaction",
+            suite="client",
+            part="",
+            want="a transaction pooler, with pgbouncer=true: values",
+            edits=[
+                Edit(
+                    path=CONNECTION,
+                    old="                take = 1;",
+                    new="                take = len(encoded) - at;",
+                ),
+            ],
+        ),
+        Break(
             name="the server's certificate is checked",
             suite="client",
             part="",

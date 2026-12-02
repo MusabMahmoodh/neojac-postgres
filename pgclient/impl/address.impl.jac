@@ -70,7 +70,7 @@ impl asked(query: str) -> dict[str, str] {
     out: dict[str, str] = {};
     for part in query.split("&") if query != "" else [] {
         (name, _eq, value) = part.partition("=");
-        if name not in ["sslmode", "channel_binding"] {
+        if name not in ["sslmode", "channel_binding", "pgbouncer"] {
             said = f"the parameter {name}" if name in KNOWN else "a parameter";
             raise Refused(why=f"the address has {said}, which pgstore does not support");
         }
@@ -146,6 +146,10 @@ impl parse_address(url: str, tls: str) -> Address {
     }
     (host, port) = host_port(where);
     rules = asked(query);
+    pooled = rules.get("pgbouncer", "false");
+    if pooled not in ["true", "false"] {
+        raise Refused(why="the address's pgbouncer must be true or false");
+    }
     encrypted = ssl_wanted(rules.get("sslmode", ""), tls);
     name = plain(user, "user");
     database = plain(path, "database");
@@ -157,5 +161,6 @@ impl parse_address(url: str, tls: str) -> Address {
         database=database if database != "" else name,
         encrypted=encrypted,
         binding=binding_wanted(rules.get("channel_binding", ""), encrypted),
+        pooled=pooled == "true",
     );
 }

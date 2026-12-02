@@ -325,15 +325,24 @@ impl Connection.run(
     statements: list[Statement], until: float, patience: float = 0.0
 ) -> list[Result] {
     self.patience = patience;
-    data = b"".join([encode(s) for s in statements]);
+    encoded = [encode(s) for s in statements];
     if self.sock is None {
         raise Lost(why="there is no connection");
     }
     done = False;
     try {
         self.caught_up();
-        self.send(data, until);
-        out = [self.replies(until) for _ in statements];
+        out: list[Result] = [];
+        at = 0;
+        while at < len(encoded) {
+            take = len(encoded) - at;
+            if self.address.pooled and self.state not in ["T", "E"] {
+                take = 1;
+            }
+            self.send(b"".join(encoded[at:at + take]), until);
+            out.extend([self.replies(until) for _ in range(take)]);
+            at += take;
+        }
         self.caught_up();
         if self.encoding != "UTF8" {
             raise Lost(why="the server no longer uses UTF8 with this connection");

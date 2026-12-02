@@ -37,6 +37,18 @@ with entry {
                 c.run([Statement(sql="select")], soon());
                 print("answered");
             }
+        } elif step == "batch" {
+            got = c.run(
+                [
+                    Statement(sql="begin"),
+                    Statement(sql="select 1"),
+                    Statement(sql="select 2"),
+                    Statement(sql="commit"),
+                    Statement(sql="select 3"),
+                ],
+                soon(),
+            );
+            print("batch", " ".join([r.tag for r in got]));
         } elif step == "sleep" {
             one(c, Statement(sql="select pg_sleep(20)"));
         }

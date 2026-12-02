@@ -33,6 +33,9 @@ impl ClientSuite.expect(
         if cut != "" {
             proxy.stop();
             proved = ("dropped" if cut == "reply" else "cut") in proxy.log;
+            if cut == "pooler" {
+                proved = "pooled" in proxy.log;
+            }
         }
         secret = self.pg.password in got.out + got.err;
         ok = want in got.out
@@ -252,6 +255,28 @@ impl client_tests(w: Work, checks: Checks, port: int) {
             time.sleep(1.0);
             rows = pg.sql("app", "select count(*) from probe");
             checks.note(rows == kept, f"rows the database kept after '{mode}'", f"{rows} of 2");
+        }
+        s.expect(
+            "a transaction pooler, without pgbouncer=true",
+            "open\nlost: the server took too long to answer",
+            "values",
+            plain,
+            tls="off",
+            cut="pooler",
+        );
+        for (step, want) in [
+            ("values", "open\nvalues ok\n"),
+            ("errors", "open\nerrors ok\n"),
+            ("batch", "open\nbatch BEGIN SELECT 1 SELECT 1 COMMIT SELECT 1\n"),
+        ] {
+            s.expect(
+                f"a transaction pooler, with pgbouncer=true: {step}",
+                want,
+                step,
+                plain + "?pgbouncer=true",
+                tls="off",
+                cut="pooler",
+            );
         }
         print("; ".join(s.slowest));
     } finally {

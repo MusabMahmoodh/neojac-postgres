@@ -12,6 +12,8 @@ obj Proxy {
         delay: float = 0.0,
         stalled: bool = False,
         forget_after: float = 0.0,
+        ready: bool = False,
+        idle: bool = False,
         listener: any postinit,
         turn: threading.Lock postinit,
         broken_at: float postinit,

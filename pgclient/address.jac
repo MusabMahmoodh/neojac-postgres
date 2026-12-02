@@ -29,7 +29,8 @@ obj Address {
         password: str,
         database: str,
         encrypted: bool,
-        binding: str = "prefer";
+        binding: str = "prefer",
+        pooled: bool = False;
 
     def __str__ -> str;
     def __repr__ -> str;
