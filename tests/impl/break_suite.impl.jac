@@ -298,6 +298,124 @@ impl safeguards -> list[Break] {
             want="with on_unknown_kept = exit",
             edits=[Edit(path=STORE, old="        os._exit(75);\n", new="")],
         ),
+        Break(
+            name="pglimits counts only the uses in the window",
+            suite="limits",
+            part="",
+            want="pglimits answers as memory_limits does",
+            edits=[
+                Edit(
+                    path="pglimits/impl/limits.impl.jac",
+                    old="where x > excluded.tried - \"",
+                    new="where x > excluded.tried - 1.0e9 - \"",
+                ),
+            ],
+        ),
+        Break(
+            name="pglimits refuses a use it can't count",
+            suite="limits",
+            part="",
+            want="each use is refused within",
+            edits=[
+                Edit(
+                    path="pglimits/impl/limits.impl.jac",
+                    old="return 0 if self.when_down == \"allow\" else self.down_seconds;",
+                    new="return 0;",
+                ),
+            ],
+        ),
+        Break(
+            name="pgschedule waits for a turn's period",
+            suite="schedule",
+            part="",
+            want="each turn runs once",
+            edits=[
+                Edit(
+                    path="pgschedule/impl/schedule.impl.jac",
+                    old="\"where t.ran + $3::float8 <= excluded.ran and (not t.running",
+                    new="\"where true and (not t.running",
+                ),
+            ],
+        ),
+        Break(
+            name="pgschedule does not take a turn that still runs",
+            suite="schedule",
+            part="",
+            want="no other process starts it",
+            edits=[
+                Edit(
+                    path="pgschedule/impl/schedule.impl.jac",
+                    old="(not t.running or t.renewed + t.hold \"",
+                    new="(true or t.renewed + t.hold \"",
+                ),
+            ],
+        ),
+        Break(
+            name="pgschedule renews a turn while it runs",
+            suite="schedule",
+            part="",
+            want="no other process starts it",
+            edits=[
+                Edit(
+                    path="pgschedule/impl/schedule.impl.jac",
+                    old="if not self.renew(s, True) {",
+                    new="if False {",
+                ),
+            ],
+        ),
+        Break(
+            name="pgauth refuses an address another account has",
+            suite="auth",
+            part="",
+            want="answer as one instance on accounts",
+            edits=[
+                Edit(
+                    path="pgauth/impl/auth.impl.jac",
+                    old="\"($2 <> '' and email = $2)) on conflict",
+                    new="\"(false)) on conflict",
+                ),
+                Edit(path="pgauth/impl/auth.impl.jac", old="\"<> ''\",", new="\"= 'never'\","),
+            ],
+        ),
+        Break(
+            name="pgfiles appends only at the end",
+            suite="files",
+            part="",
+            want="pgfiles answers as local_files does",
+            edits=[
+                Edit(
+                    path="pgfiles/impl/files.impl.jac",
+                    old="f.whole and f.size = $2 and length($3)",
+                    new="f.whole and length($3)",
+                ),
+            ],
+        ),
+        Break(
+            name="pgfiles reads pieces in their order",
+            suite="files",
+            part="",
+            want="pgfiles answers as local_files does",
+            edits=[
+                Edit(
+                    path="pgfiles/impl/files.impl.jac",
+                    old="order by p.at\",",
+                    new="order by p.at::text\",",
+                ),
+            ],
+        ),
+        Break(
+            name="pgfiles reads only a whole file",
+            suite="files",
+            part="",
+            want="pgfiles answers as local_files does",
+            edits=[
+                Edit(
+                    path="pgfiles/impl/files.impl.jac",
+                    old="got[0].rows[0][4] != \"true\"",
+                    new="got[0].rows[0][4] == \"nothing\"",
+                ),
+            ],
+        ),
     ];
 }
 
