@@ -1,0 +1,6 @@
+[project]
+name = "limitsprobe"
+
+[packages]
+pglimitslib = { path = "../pglimitslib" }
+memlimitslib = { path = "../memlimitslib" }
