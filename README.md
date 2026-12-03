@@ -16,6 +16,7 @@
   <a href="#what-has-been-tested">Tested</a> &middot;
   <a href="#speed-and-memory">Speed</a> &middot;
   <a href="docs/operations.md">Operations guide</a> &middot;
+  <a href="docs/supabase.md">Supabase</a> &middot;
   <a href="ROADMAP.md">Roadmap</a>
 </p>
 
@@ -130,6 +131,7 @@ the user's name unless you give them. Write special characters in the password a
   the first of several statements sent together while no transaction is open, as Supabase's
   transaction pooler (port 6543) does. Each statement is then sent on its own until a transaction
   begins, which costs a round trip each. PgBouncer itself and Supabase's session pooler do not need it.
+  [Using Supabase](docs/supabase.md) walks through the address, the CA file and what to watch for.
 - **Any other parameter is refused.**
 - **Only SCRAM-SHA-256 logins work,** with a password of printable ASCII characters. IAM logins and
   client certificates are not supported (see the [roadmap](ROADMAP.md)).
