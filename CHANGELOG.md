@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 - `pgbouncer=true` in the address, for a transaction pooler that answers only the first of several
   statements sent together while no transaction is open, as Supabase's does. Each statement is then sent
   on its own until a transaction begins.
-- Tested on Supabase through both of its poolers.
+- Tested on Supabase through both of its poolers. [Using Supabase](docs/supabase.md) says how.
 
 ## 0.2.0
 
