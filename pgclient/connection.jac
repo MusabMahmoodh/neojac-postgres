@@ -3,9 +3,9 @@ import secrets;
 import socket;
 import ssl;
 import struct;
-import sys;
 import threading;
 import time;
+import from jaclang.comptime { target }
 
 glob CHUNK: int = 65536;
 
