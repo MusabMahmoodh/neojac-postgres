@@ -1,5 +1,5 @@
 [project]
 name = "pgclient"
 kind = "library"
-version = "0.2.1"
+version = "0.2.2"
 neojac = "0.5.8"

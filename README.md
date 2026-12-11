@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/MusabMahmoodh/neojac-postgres/releases/tag/v0.2.1"><img alt="release" src="https://img.shields.io/badge/release-v0.2.1-336791"></a>
+  <a href="https://github.com/MusabMahmoodh/neojac-postgres/releases/tag/v0.2.2"><img alt="release" src="https://img.shields.io/badge/release-v0.2.2-336791"></a>
   <img alt="Postgres 17, 18, 19" src="https://img.shields.io/badge/Postgres-17%20%7C%2018%20%7C%2019-336791">
   <img alt="neojac 0.5.8" src="https://img.shields.io/badge/neojac-0.5.8-2bb3a3">
   <img alt="PgBouncer" src="https://img.shields.io/badge/PgBouncer-transaction%20mode-5a6b7d">
@@ -53,7 +53,7 @@ work, but have not been tested with this version of pgstore.
 
 ```toml
 [packages]
-pgstore = { git = "https://github.com/MusabMahmoodh/neojac-postgres", rev = "v0.2.1" }
+pgstore = { git = "https://github.com/MusabMahmoodh/neojac-postgres", rev = "v0.2.2" }
 
 [store]
 plugin = "pgstore"
@@ -167,7 +167,7 @@ It does not cover a failover to a server that had not received a save.
 
 ## What has been tested
 
-On Linux x86_64, with neojac 0.5.8, in native and cpython spaces. The tests make their own servers,
+On Linux x86_64, with neojac 0.5.8, in native and cpython spaces. Since 0.2.2 it also builds on macOS (aarch64): a contributor checked it with neojac 0.5.8 and 0.6.3, and the suites below have not run there. The tests make their own servers,
 certificates and passwords, and are in `tests/`.
 
 | What | Postgres |

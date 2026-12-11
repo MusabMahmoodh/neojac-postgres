@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2
+
+- `pgclient` builds on macOS. Its Linux-only keep-alive settings are now chosen when the program is
+  built, for the build's target, so a macOS build no longer stops at `socket.TCP_KEEPIDLE`. This fixes
+  the build of every plugin here on macOS. A Linux build sets the same options as before, and a macOS
+  build turns keep-alive on with the system's timings. Reported and fixed by @kashmithnisakya (#6, #7).
+
 ## 0.2.1
 
 - `pgbouncer=true` in the address, for a transaction pooler that answers only the first of several
