@@ -27,7 +27,7 @@ impl look_up(host: str, port: int, until: float) -> list[any] {
 impl keep_alive(s: any) {
     try {
         s.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1);
-        if sys.platform == "linux" {
+        comptime if target().os == "linux" {
             s.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, 30);
             s.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 10);
             s.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 3);
