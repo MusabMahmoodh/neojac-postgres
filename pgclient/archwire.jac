@@ -1,5 +1,5 @@
 graph layers {
-    layer client { address | connection | errors | login | wire; }
+    address | connection | errors | login | wire;
 }
 
 graph import {

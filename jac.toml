@@ -2,7 +2,7 @@
 name = "pgstore"
 kind = "plugin"
 version = "0.1.0"
-neojac = "0.5.8"
+neojac = "0.6.12"
 exclude = ["tests/*", "pgclient/*", "pgaccountbook/*", "pgauth/*", "pgfiles/*", "pglimits/*", "pgschedule/*", "place/*"]
 
 [plugin]

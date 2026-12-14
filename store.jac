@@ -1,3 +1,5 @@
+"""pgstore: the store plugin that keeps an app's graph in Postgres, as rows that several instances share."""
+
 import os;
 import secrets;
 import struct;

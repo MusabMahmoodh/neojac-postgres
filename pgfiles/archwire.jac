@@ -1,3 +1,3 @@
 graph layers {
-    layer files { files; }
+    files;
 }

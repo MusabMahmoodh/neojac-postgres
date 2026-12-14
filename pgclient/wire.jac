@@ -1,3 +1,5 @@
+"""Postgres's wire protocol: the messages the client sends, and the ones it reads."""
+
 import struct;
 
 glob PROTOCOL: int = 196608,

@@ -1,3 +1,5 @@
+"""pgschedule: the schedule plugin that keeps whose turn each scheduled function is, so one instance runs it."""
+
 import os;
 import secrets;
 import socket;

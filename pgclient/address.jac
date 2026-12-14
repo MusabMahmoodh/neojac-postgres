@@ -1,3 +1,5 @@
+"""A database's address: what a postgresql:// URL names, and how TLS and channel binding are asked for."""
+
 import from urllib.parse { unquote_to_bytes }
 
 glob HEX: str = "0123456789abcdefABCDEF",
