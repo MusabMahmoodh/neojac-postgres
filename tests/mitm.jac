@@ -1,3 +1,5 @@
+"""A TLS relay in the middle with a certificate of its own, to test that checked TLS and channel binding refuse it."""
+
 import socket;
 import ssl;
 import struct;

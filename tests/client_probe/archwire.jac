@@ -1,5 +1,5 @@
 graph layers {
-    layer probe { main; }
+    main;
 }
 
 graph spaces {

@@ -1,3 +1,5 @@
+"""A TCP proxy between the client and Postgres that delays, stalls, cuts or forgets a connection on cue."""
+
 import queue;
 import socket;
 import threading;

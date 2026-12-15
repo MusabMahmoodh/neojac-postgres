@@ -1,3 +1,5 @@
+"""A probe the limits suite builds: each step it is given counts uses with pglimits."""
+
 import os;
 import sys;
 import time;

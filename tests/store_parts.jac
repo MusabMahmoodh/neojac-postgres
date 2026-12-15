@@ -1,3 +1,5 @@
+"""The store suite's parts: the probe programs it builds and runs, and how it reads their answers."""
+
 import os;
 
 glob MAYBE: str = "the connection was lost during a save, which may or may not have been kept",

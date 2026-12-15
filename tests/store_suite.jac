@@ -1,3 +1,5 @@
+"""The store against real servers: saves cut at each step, unknown saves, conflicts, and the same replies as sqlite."""
+
 import os;
 import shutil;
 import signal;

@@ -1,28 +1,34 @@
 graph layers {
-    layer base { harness; }
+    harness;
+
+    """Servers that misbehave on purpose: a hostile server, a proxy that delays or cuts, and a TLS relay in the middle."""
     layer fakes { hostile | proxy | mitm; }
+
+    """What several suites share: the store's test parts, the races of writers, and the speed parts."""
     layer parts { store_parts | race_suite | bench_parts; }
-    layer suites {
-        ops_suite
-            | break_suite
-            | check_suite
+
+    """The suites of the client and the store: checks, the client, the store, apps, outages and the safeguards."""
+    layer core_suites {
+        check_suite
             | client_suite
             | store_suite
             | app_suite
-            | limits_suite
-            | schedule_suite
-            | auth_suite
-            | files_suite
-            | place_suite;
+            | ops_suite
+            | break_suite;
     }
-    layer top { main; }
+
+    """The suites of the other plugins and the place: limits, schedules, accounts, files and the place."""
+    layer plugin_suites { limits_suite | schedule_suite | auth_suite | files_suite | place_suite; }
+
+    main;
 }
 
 graph import {
-    edge Base: base --> parts | suites | top;
-    edge Fakes: fakes --> parts | suites;
-    edge Parts: parts --> suites;
-    edge Suites: suites --> top;
+    edge Base: harness --> parts | core_suites | plugin_suites | main;
+    edge Fakes: fakes --> parts | core_suites | plugin_suites;
+    edge Parts: parts --> core_suites | plugin_suites;
+    edge CoreSuites: core_suites --> plugin_suites | main;
+    edge PluginSuites: plugin_suites --> main;
 
     harness ++> break_suite { Checks, Work, run }
     harness ++> ops_suite { Checks, Postgres, Ran, Work, authority, certificate, must, run }

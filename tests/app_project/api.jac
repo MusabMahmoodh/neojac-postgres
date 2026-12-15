@@ -1,3 +1,5 @@
+"""A small app the app suite builds on pgstore: items added, changed and removed, and counted."""
+
 import from stdjac { commit, remove, sweep }
 
 node Item {

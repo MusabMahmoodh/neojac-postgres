@@ -1,3 +1,5 @@
+"""pgschedule against real servers: whose turn each scheduled function is, so one instance runs it."""
+
 import os;
 import shutil;
 import signal;

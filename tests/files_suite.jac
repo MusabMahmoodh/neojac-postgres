@@ -1,3 +1,5 @@
+"""pgfiles against real servers: files written and read back, beside the same steps with local_files."""
+
 import os;
 import shutil;
 

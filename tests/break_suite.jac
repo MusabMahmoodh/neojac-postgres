@@ -1,3 +1,5 @@
+"""Takes out each safeguard in a copy of the repository, to see that the test named for it fails."""
+
 import os;
 import shutil;
 

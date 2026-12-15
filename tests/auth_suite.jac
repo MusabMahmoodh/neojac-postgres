@@ -1,3 +1,5 @@
+"""pgauth against real servers: an app signs up, signs in and calls, and answers as with neojac's accounts plugin."""
+
 import json;
 import os;
 import shutil;

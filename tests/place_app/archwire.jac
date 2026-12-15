@@ -1,5 +1,5 @@
 graph layers {
-    layer api { api; }
+    api;
 }
 
 graph spaces {

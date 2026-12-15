@@ -1,3 +1,5 @@
+"""pglimits against real servers: uses counted in Postgres, beside the same counts with memory_limits."""
+
 import os;
 import shutil;
 import subprocess;

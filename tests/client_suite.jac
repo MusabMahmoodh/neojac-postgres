@@ -1,3 +1,5 @@
+"""The Postgres client against real servers: TLS, logins, channel binding, time limits and misbehaving servers."""
+
 import os;
 import shutil;
 import time;

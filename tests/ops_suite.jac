@@ -1,3 +1,5 @@
+"""Outages and long runs: Postgres killed, the network cut, a full disk, a failover, and writers for minutes."""
+
 import os;
 import shutil;
 import signal;

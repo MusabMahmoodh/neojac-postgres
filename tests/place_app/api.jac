@@ -1,3 +1,5 @@
+"""A small app the place suite builds for the place, run as two instances."""
+
 import os;
 import sys;
 import time;

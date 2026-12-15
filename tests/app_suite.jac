@@ -1,3 +1,5 @@
+"""Apps that install the plugin from git: restarts, instances that write at once, and the same replies as sqlite."""
+
 import json;
 import os;
 import shutil;

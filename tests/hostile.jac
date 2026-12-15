@@ -1,3 +1,5 @@
+"""A server that speaks Postgres's protocol wrongly on purpose, to test how the client refuses it."""
+
 import base64;
 import hashlib;
 import hmac;

@@ -1,3 +1,5 @@
+"""A probe the store suite builds: each step it is given is one thing done to the store."""
+
 import os;
 import sys;
 import time;

@@ -1,3 +1,5 @@
+"""A probe the schedule suite builds: each step it is given runs pgschedule's scheduler."""
+
 import os;
 import sys;
 import threading;

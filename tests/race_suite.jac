@@ -1,3 +1,5 @@
+"""Writers at once on separate rows and on one row, and readers of one moment, against the store."""
+
 import os;
 import signal;
 import threading;

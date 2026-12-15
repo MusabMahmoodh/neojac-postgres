@@ -1,3 +1,5 @@
+"""pgstoretests: runs the suites named on its command line and says how many checks passed."""
+
 import os;
 import sys;
 

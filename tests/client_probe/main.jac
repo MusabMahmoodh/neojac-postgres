@@ -1,3 +1,5 @@
+"""A probe the client suite builds: each step it is given is one thing done with a connection."""
+
 import os;
 import sys;
 import time;

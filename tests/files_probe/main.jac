@@ -1,3 +1,5 @@
+"""A probe the files suite builds: each step it is given writes, reads or drops files with pgfiles."""
+
 import hashlib;
 import os;
 import sys;

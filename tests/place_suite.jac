@@ -1,3 +1,5 @@
+"""The place: an app built for it, on two instances that share only Postgres."""
+
 import json;
 import os;
 import re;

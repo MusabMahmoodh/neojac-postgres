@@ -1,3 +1,5 @@
+"""What every suite uses: its own Postgres servers, certificates, a work directory, programs it runs, and checks."""
+
 import os;
 import secrets;
 import shutil;
