@@ -1,3 +1,5 @@
+"""pgfiles: the files plugin that keeps a file's bytes in Postgres, in pieces."""
+
 import threading;
 import time;
 import from common.contract { DataError, Host, Secret }

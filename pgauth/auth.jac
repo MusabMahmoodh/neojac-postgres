@@ -1,3 +1,5 @@
+"""pgauth: the auth plugin that keeps accounts, sessions, device codes and mailed links in Postgres."""
+
 import secrets;
 import threading;
 import time;

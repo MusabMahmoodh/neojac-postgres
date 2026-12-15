@@ -1,3 +1,5 @@
+"""pglimits: the limits plugin that keeps the times of each counted use in Postgres, by Postgres's clock."""
+
 import threading;
 import time;
 import from common.contract { DataError, Host, Secret }

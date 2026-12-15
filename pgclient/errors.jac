@@ -1,3 +1,5 @@
+"""What the client raises: a server that refuses, a connection that is lost, and an SQL error."""
+
 obj Refused(Exception) {
     has why: str;
 

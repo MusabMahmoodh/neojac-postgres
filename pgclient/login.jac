@@ -1,3 +1,5 @@
+"""Signing in with SCRAM-SHA-256, and the certificate hash that channel binding needs."""
+
 import base64;
 import hashlib;
 import hmac;

@@ -1,3 +1,5 @@
+"""One connection to Postgres: it connects, signs in, sends statements and reads their results."""
+
 import base64;
 import secrets;
 import socket;
