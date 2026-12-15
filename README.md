@@ -3,9 +3,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/MusabMahmoodh/neojac-postgres/releases/tag/v0.2.2"><img alt="release" src="https://img.shields.io/badge/release-v0.2.2-336791"></a>
+  <a href="https://github.com/MusabMahmoodh/neojac-postgres/releases/tag/v0.3.0"><img alt="release" src="https://img.shields.io/badge/release-v0.3.0-336791"></a>
   <img alt="Postgres 17, 18, 19" src="https://img.shields.io/badge/Postgres-17%20%7C%2018%20%7C%2019-336791">
-  <img alt="neojac 0.5.8" src="https://img.shields.io/badge/neojac-0.5.8-2bb3a3">
+  <img alt="neojac 0.6.9 or later" src="https://img.shields.io/badge/neojac-0.6.9%2B-2bb3a3">
   <img alt="PgBouncer" src="https://img.shields.io/badge/PgBouncer-transaction%20mode-5a6b7d">
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-5a6b7d"></a>
 </p>
@@ -46,14 +46,15 @@ change**: you pick it in `jac.toml`, and the same program gives the same replies
 
 ## Quick start
 
-It needs Postgres 17 or newer, with a UTF-8 database. It has been tested with neojac 0.5.8. Others may
+It needs Postgres 17 or newer, with a UTF-8 database. It needs neojac 0.6.9 or later, and has been tested with 0.6.9 and 0.6.14. With an older neojac, use
+[v0.2.2](https://github.com/MusabMahmoodh/neojac-postgres/releases/tag/v0.2.2), tested with 0.5.8 and 0.6.3. Others may
 work, but have not been tested with this version of pgstore.
 
 **1. Add it to the app's `jac.toml`:**
 
 ```toml
 [packages]
-pgstore = { git = "https://github.com/MusabMahmoodh/neojac-postgres", rev = "v0.2.2" }
+pgstore = { git = "https://github.com/MusabMahmoodh/neojac-postgres", rev = "v0.3.0" }
 
 [store]
 plugin = "pgstore"
@@ -167,7 +168,7 @@ It does not cover a failover to a server that had not received a save.
 
 ## What has been tested
 
-On Linux x86_64, with neojac 0.5.8, in native and cpython spaces. Since 0.2.2 it also builds on macOS (aarch64): a contributor checked it with neojac 0.5.8 and 0.6.3, and the suites below have not run there. The tests make their own servers,
+On Linux x86_64, in native and cpython spaces. The results below were measured with neojac 0.5.8 on earlier releases. For 0.3.0, the check, client, store, app, limits, auth, files, schedule and place suites ran again with neojac 0.6.9 and 0.6.14, 373 checks each, 0 failed; the others did not. A contributor checked that it builds on macOS (aarch64) with neojac 0.6.12 and 0.6.13; the suites have not run there. The tests make their own servers,
 certificates and passwords, and are in `tests/`.
 
 | What | Postgres |

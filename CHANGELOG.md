@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- **Needs neojac 0.6.9 or later.** neojac 0.6.9 changed what `graph layers` must say: a layer has a
+  docstring and two boxes or more, and every module opens with a docstring. Every `archwire.jac` here
+  now writes its modules at the top, and every module has a docstring. Older neojac refuses that
+  layout, so with an older neojac use v0.2.2, which was tested with 0.5.8 and 0.6.3. Reported and fixed by @kashmithnisakya (#8, #9).
+- The tests follow neojac 0.6.9: their layers, their docstrings, and `NEOJAC_STORE_DIR`, which took the
+  place of `NEOJAC_CACHE_DIR` in neojac 0.6.8.
+- No change to what the plugins do.
+
 ## 0.2.2
 
 - `pgclient` builds on macOS. Its Linux-only keep-alive settings are now chosen when the program is

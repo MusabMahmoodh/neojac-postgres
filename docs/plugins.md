@@ -96,7 +96,7 @@ And their own:
 
 ## What has been tested
 
-On Linux x86_64, neojac 0.5.8, Postgres 18.6, in native and cpython spaces. The tests are in `tests/`
+On Linux x86_64, neojac 0.5.8, Postgres 18.6, in native and cpython spaces, on 0.2. For 0.3.0 these suites, except `breaks`, ran again with neojac 0.6.9 and 0.6.14 on Postgres 18.7. The tests are in `tests/`
 (`neojac run pgstoretests -- limits schedule auth files place breaks`).
 
 | What | Result |
