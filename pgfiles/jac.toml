@@ -2,7 +2,7 @@
 name = "pgfiles"
 kind = "plugin"
 version = "0.1.0"
-neojac = "0.6.12"
+neojac = "0.6.9"
 
 [plugin]
 fills = "files"

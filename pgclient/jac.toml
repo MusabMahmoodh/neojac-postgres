@@ -2,4 +2,4 @@
 name = "pgclient"
 kind = "library"
 version = "0.2.2"
-neojac = "0.6.12"
+neojac = "0.6.9"
