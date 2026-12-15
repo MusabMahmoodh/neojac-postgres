@@ -9,12 +9,7 @@ graph layers {
 
     """The suites of the client and the store: checks, the client, the store, apps, outages and the safeguards."""
     layer core_suites {
-        check_suite
-            | client_suite
-            | store_suite
-            | app_suite
-            | ops_suite
-            | break_suite;
+        check_suite | client_suite | store_suite | app_suite | ops_suite | break_suite;
     }
 
     """The suites of the other plugins and the place: limits, schedules, accounts, files and the place."""
