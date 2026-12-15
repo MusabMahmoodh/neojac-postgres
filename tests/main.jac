@@ -44,8 +44,8 @@ with entry {
         sys.exit(2);
     }
     os.mkdir(w.dir);
-    if os.environ.get("NEOJAC_CACHE_DIR", "") == "" {
-        os.environ["NEOJAC_CACHE_DIR"] = w.at("cache");
+    if os.environ.get("NEOJAC_STORE_DIR", "") == "" {
+        os.environ["NEOJAC_STORE_DIR"] = w.at("store");
     }
     port = int(os.environ.get("PORT", "55900"));
     for p in range(port, port + 34) {

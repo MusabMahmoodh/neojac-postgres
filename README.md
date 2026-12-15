@@ -152,7 +152,7 @@ each message means.
   of a call that succeeds after running again.
   [Make calls safe to repeat](docs/operations.md#make-calls-safe-to-repeat). This is how neojac works
   with any `store` plugin, and `sqlite` shared by two instances does it too.
-- **`undefined hidden symbol` from a build:** build again with `NEOJAC_CACHE_DIR` set to a new, empty
+- **`undefined hidden symbol` from a build:** build again with `NEOJAC_STORE_DIR` set to a new, empty
   directory ([neojac#123](https://github.com/jaseci-labs/neojac/issues/123)).
 
 ## What it does not do

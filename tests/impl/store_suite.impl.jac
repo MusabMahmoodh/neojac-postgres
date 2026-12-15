@@ -4,13 +4,13 @@ impl shipped(w: Work) -> str {
         f.write("with entry {\n    print(1);\n}\n");
     }
     run([w.neojac, "check", "main.jac"], cwd=w.at("hello"));
-    cache = os.path.join(os.environ["NEOJAC_CACHE_DIR"], "store");
+    cache = os.path.join(os.environ["NEOJAC_STORE_DIR"], "carried");
     for name in sorted(os.listdir(cache)) {
         if os.path.isdir(os.path.join(cache, name, "abstractions", "store", "sqlite")) {
             return os.path.join(cache, name);
         }
     }
-    raise RuntimeError("the release's own plugins were not found in NEOJAC_CACHE_DIR");
+    raise RuntimeError("the release's own plugins were not found in NEOJAC_STORE_DIR");
 }
 
 impl prepared(w: Work, checks: Checks, port: int) -> StoreSuite {
