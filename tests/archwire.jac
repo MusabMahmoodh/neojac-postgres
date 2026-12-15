@@ -24,9 +24,9 @@ graph layers {
 }
 
 graph import {
-    edge Base: harness --> parts | core_suites | plugin_suites | main;
-    edge Fakes: fakes --> parts | core_suites | plugin_suites;
-    edge Parts: parts --> core_suites | plugin_suites;
+    edge Base: harness --> parts | core_suites | plugin_suites;
+    edge Fakes: fakes --> parts | core_suites;
+    edge Parts: parts --> core_suites;
     edge CoreSuites: core_suites --> plugin_suites | main;
     edge PluginSuites: plugin_suites --> main;
 
