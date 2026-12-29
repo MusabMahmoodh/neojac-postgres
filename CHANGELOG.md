@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **pgstore and pgclient build and run on exojac** (neojac renamed at 0.8.5), tested with 0.8.8, and
+  still on neojac 0.6.9 and later (checked with 0.6.13). exojac lets no function a thread runs reach a
+  list or a function it shares with its caller, or a module that embeds CPython (E1308), so the host
+  name lookup waits on a one-worker pool in place of a thread, and the note pgstore writes before it
+  ends the program goes to the error stream through `os.write`. Their opening docstrings are wrapped
+  at 88 columns (W3058). pgauth, pgfiles, pglimits, pgschedule and pgaccountbook are not covered yet.
+
 ## 0.3.0
 
 - **Needs neojac 0.6.9 or later.** neojac 0.6.9 changed what `graph layers` must say: a layer has a
