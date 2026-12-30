@@ -1,13 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - **pgstore and pgclient build and run on exojac** (neojac renamed at 0.8.5), tested with 0.8.8, and
   still on neojac 0.6.9 and later (checked with 0.6.13). exojac lets no function a thread runs reach a
   list or a function it shares with its caller, or a module that embeds CPython (E1308), so the host
   name lookup waits on a one-worker pool in place of a thread, and the note pgstore writes before it
   ends the program goes to the error stream through `os.write`. Their opening docstrings are wrapped
-  at 88 columns (W3058). pgauth, pgfiles, pglimits, pgschedule and pgaccountbook are not covered yet.
+  at 88 columns (W3058). Reported and fixed by @kashmithnisakya (#10, #11).
+- pgauth, pglimits, pgschedule and pgaccountbook: their opening docstrings are wrapped at 88 columns too,
+  so pgauth, pgfiles, pglimits and pgaccountbook check clean on exojac 0.8.11.
+- **pgschedule does not build on exojac.** exojac's `schedule` interface is version 2: a plugin gives
+  `timers` for the server's loop to run, in place of `start`. pgschedule is still version 1, for neojac.
+  Its move to version 2 is in the [roadmap](ROADMAP.md).
 
 ## 0.3.0
 

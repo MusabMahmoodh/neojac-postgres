@@ -1,4 +1,5 @@
-"""pglimits: the limits plugin that keeps the times of each counted use in Postgres, by Postgres's clock."""
+"""pglimits: the limits plugin that keeps the times of each counted use in Postgres, by
+Postgres's clock."""
 
 import threading;
 import time;

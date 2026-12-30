@@ -1,4 +1,5 @@
-"""A copy of neojac's accountbook library: accounts and sign-in over a book of rows, which pgauth keeps in Postgres."""
+"""A copy of neojac's accountbook library: accounts and sign-in over a book of rows,
+which pgauth keeps in Postgres."""
 
 import base64;
 import hashlib;

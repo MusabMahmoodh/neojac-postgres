@@ -3,9 +3,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/MusabMahmoodh/neojac-postgres/releases/tag/v0.3.0"><img alt="release" src="https://img.shields.io/badge/release-v0.3.0-336791"></a>
+  <a href="https://github.com/MusabMahmoodh/neojac-postgres/releases/tag/v0.4.0"><img alt="release" src="https://img.shields.io/badge/release-v0.4.0-336791"></a>
   <img alt="Postgres 17, 18, 19" src="https://img.shields.io/badge/Postgres-17%20%7C%2018%20%7C%2019-336791">
-  <img alt="neojac 0.6.9 or later" src="https://img.shields.io/badge/neojac-0.6.9%2B-2bb3a3">
+  <img alt="neojac 0.6.9 or later, exojac 0.8.8 or later" src="https://img.shields.io/badge/neojac%200.6.9%2B%20%7C%20exojac%200.8.8%2B-2bb3a3">
   <img alt="PgBouncer" src="https://img.shields.io/badge/PgBouncer-transaction%20mode-5a6b7d">
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-5a6b7d"></a>
 </p>
@@ -46,7 +46,8 @@ change**: you pick it in `jac.toml`, and the same program gives the same replies
 
 ## Quick start
 
-It needs Postgres 17 or newer, with a UTF-8 database. It needs neojac 0.6.9 or later, and has been tested with 0.6.9 and 0.6.14. With an older neojac, use
+It needs Postgres 17 or newer, with a UTF-8 database. It needs neojac 0.6.9 or later, or exojac (neojac's name since 0.8.5) 0.8.8 or later; pgschedule does not
+build on exojac yet. With an older neojac, use
 [v0.2.2](https://github.com/MusabMahmoodh/neojac-postgres/releases/tag/v0.2.2), tested with 0.5.8 and 0.6.3. Others may
 work, but have not been tested with this version of pgstore.
 
@@ -54,7 +55,7 @@ work, but have not been tested with this version of pgstore.
 
 ```toml
 [packages]
-pgstore = { git = "https://github.com/MusabMahmoodh/neojac-postgres", rev = "v0.3.0" }
+pgstore = { git = "https://github.com/MusabMahmoodh/neojac-postgres", rev = "v0.4.0" }
 
 [store]
 plugin = "pgstore"

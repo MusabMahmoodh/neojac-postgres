@@ -44,6 +44,7 @@ These need accounts, a cluster or a machine left running, which the 0.1 tests di
 
 | Item | Why |
 |---|---|
+| `pgschedule` on exojac | exojac's `schedule` interface is version 2: the plugin gives timers that the server's loop runs, and runs no thread of its own. pgschedule must take its turn in Postgres from that loop without holding it up, then be tested again on several instances |
 | PgBouncer for `pglimits`, `pgschedule`, `pgauth` and `pgfiles` | Tested with direct connections only. Each statement stands alone, so it should hold |
 | Replace `pgaccountbook` with neojac's own `accountbook` | Waits on [neojac#149](https://github.com/jaseci-labs/neojac/issues/149) |
 | GitHub and Google sign-in, and mailed links, across instances | Not tested yet |
