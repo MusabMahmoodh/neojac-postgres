@@ -1,9 +1,9 @@
-"""pgstore: the store plugin that keeps an app's graph in Postgres, as rows that several instances share."""
+"""pgstore: the store plugin that keeps an app's graph in Postgres, as rows that several
+instances share."""
 
 import os;
 import secrets;
 import struct;
-import sys;
 import time;
 import from common.contract { DataError, Host, Secret }
 import from pgclient.address { Address, parse_address }

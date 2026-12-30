@@ -1,13 +1,14 @@
-"""One connection to Postgres: it connects, signs in, sends statements and reads their results."""
+"""One connection to Postgres: it connects, signs in, sends statements and reads their
+results."""
 
 import base64;
 import secrets;
 import socket;
 import ssl;
 import struct;
-import threading;
 import time;
 import from jaclang.comptime { target }
+import from concurrent.futures { ThreadPoolExecutor, TimeoutError as Late }
 
 glob CHUNK: int = 65536;
 

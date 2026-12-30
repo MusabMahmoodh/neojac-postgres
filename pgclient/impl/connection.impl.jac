@@ -1,25 +1,19 @@
 impl look_up(host: str, port: int, until: float) -> list[any] {
+    pool = ThreadPoolExecutor(max_workers=1);
+    asked = pool.submit(socket.getaddrinfo, host, port, 0, socket.SOCK_STREAM);
+    pool.shutdown(wait=False);
     found: list[any] = [];
-    why: list[str] = [];
-    def ask {
-        try {
-            for one in socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM) {
-                found.append(one);
-            }
-        } except OSError {
-            why.append("the server's host name was not found");
-        } except ValueError {
-            why.append("the server's host name is not one that can be looked up");
-        }
-    }
-    asking = threading.Thread(target=ask, daemon=True);
-    asking.start();
-    asking.join(max(0.0, until - time.monotonic()));
-    if asking.is_alive() {
+    try {
+        found = list(asked.result(timeout=max(0.0, until - time.monotonic())));
+    } except Late {
         raise Lost(why="looking up the server's host name took too long");
+    } except OSError {
+        raise Lost(why="the server's host name was not found");
+    } except ValueError {
+        raise Lost(why="the server's host name is not one that can be looked up");
     }
     if len(found) == 0 {
-        raise Lost(why=why[0] if len(why) > 0 else "the server's host name was not found");
+        raise Lost(why="the server's host name was not found");
     }
     return found;
 }

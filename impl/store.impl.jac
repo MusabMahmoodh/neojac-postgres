@@ -824,12 +824,12 @@ impl PgStore.settled {
         }
     }
     if self.stopped and self.on_unknown_kept == "exit" {
-        sys.stderr.write(
-            "pgstore: a save that this instance reported as failed was kept, or may have been, so "
-            "the graph in its memory can't be trusted: ending the program so that it starts "
-            "again\n",
+        os.write(
+            2,
+            b"pgstore: a save that this instance reported as failed was kept, or may have been, so "
+            b"the graph in its memory can't be trusted: ending the program so that it starts "
+            b"again\n",
         );
-        sys.stderr.flush();
         os._exit(75);
     }
     if self.stopped {
